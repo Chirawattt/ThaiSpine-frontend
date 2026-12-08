@@ -10,6 +10,8 @@ const TODAY = todayISO()
 const YESTERDAY = addDays(TODAY, -1)
 const TOMORROW = addDays(TODAY, 1)
 export const dayCode = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+// เลขออเดอร์ = YYMMDD ของวันใช้บริการ + ลำดับในวันนั้น
+export const orderNoFor = (date: string, n: number) => `${date.slice(2).replaceAll('-', '')}-${String(n).padStart(3, '0')}`
 
 export const staff: Staff[] = [
   { id: 's1', nickname: 'ฝน', type: 'ประจำ', working: true, queuePos: 1 },
@@ -59,7 +61,7 @@ const guest = (name: string, ...items: Item[]): Guest => ({ id: `g${++seq}`, nam
 const paid = (method: Payment['method'], amount: number, at: number): Payment => ({ id: `p${++seq}`, method, amount, at })
 const order = (n: number, channelId: string, status: OrderStatus, guests: Guest[], payments: Payment[] = [], extra: Partial<Order> = {}): Order => ({
   id: `o${n}`,
-  orderNo: `${dayCode}-${String(n).padStart(3, '0')}`,
+  orderNo: '', // ใส่ทีหลังตามวันที่ของออเดอร์
   date: TODAY,
   channelId,
   status,
@@ -69,7 +71,7 @@ const order = (n: number, channelId: string, status: OrderStatus, guests: Guest[
   ...extra,
 })
 
-export const orders: Order[] = [
+const seed: Order[] = [
   order(1, 'walkin', 'completed', [guest('คุณมาลี', item('thai', 60, h(10, 30), 's1', 'A1'))], [paid('cash', B(400), h(11, 32))]),
   order(2, 'line', 'completed', [guest('Anna', item('oil', 90, h(11), 's2', 'C1')), guest('Tom', item('oil', 90, h(11), 's3', 'C2'))], [paid('transfer', B(1900), h(12, 35))], { phone: '081-234-5678' }),
   order(3, 'phone', 'in_service', [guest('คุณสมชาย', item('thai', 120, h(13), 's1', 'A1', true))], [], { phone: '089-111-2222', note: 'ปวดหลังล่าง เน้นเบา ๆ' }),
@@ -88,5 +90,6 @@ export const orders: Order[] = [
   order(14, 'klook', 'booked', [guest('Lucas', item('oil', 90, h(15), 's6', 'C1')), guest('Emma', item('oil', 90, h(15), 's7', 'C2'))], [], { date: TOMORROW, agencyRef: 'KL-90233' }),
   order(15, 'line', 'booked', [guest('คุณบี', item('foot', 60, h(18), null, null))], [], { date: TOMORROW }),
 ]
+export const orders = seed.map((o) => ({ ...o, orderNo: orderNoFor(o.date, seed.filter((x) => x.date === o.date).indexOf(o) + 1) }))
 
 export const lastShiftClose = B(2000)

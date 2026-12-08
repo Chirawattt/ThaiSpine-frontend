@@ -44,8 +44,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     shiftPrompt,
     addOrder: (o) =>
       setOrders((all) => {
-        const n = all.length + 1
-        return [...all, { ...o, id: `o${Date.now()}`, orderNo: `${mock.dayCode}-${String(n).padStart(3, '0')}` }]
+        const n = all.filter((x) => x.date === o.date).length + 1
+        return [...all, { ...o, id: `o${Date.now()}`, orderNo: mock.orderNoFor(o.date, n) }]
       }),
     updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
     pay: (id, payments, tip) => {
