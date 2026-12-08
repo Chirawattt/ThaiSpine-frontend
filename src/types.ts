@@ -10,6 +10,7 @@ export interface Staff {
   type: 'ประจำ' | 'รายวัน' | 'ชั่วคราว'
   working: boolean
   queuePos: number | null
+  photo?: string
 }
 
 export interface Bed {

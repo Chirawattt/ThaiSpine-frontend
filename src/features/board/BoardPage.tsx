@@ -64,9 +64,9 @@ export function BoardPage() {
     view === 'staff'
       ? [
           { id: NONE, title: 'ยังไม่ระบุหมอ', sub: unassigned ? `${unassigned} รายการ` : 'ไม่มีรายการค้าง' },
-          ...staffOnDate(date).map((s) => ({ id: s.id, title: s.nickname, sub: s.type, queuePos: isToday ? s.queuePos : null })),
+          ...staffOnDate(date).map((s) => ({ id: s.id, title: s.nickname, sub: s.type, queuePos: isToday ? s.queuePos : null, avatar: { name: s.nickname, photo: s.photo } })),
           // วันนี้: แสดงคนที่ยังไม่เข้างานไว้ท้ายตาราง (จางลง)
-          ...(isToday ? staff.filter((s) => !s.working).map((s) => ({ id: s.id, title: s.nickname, sub: 'ยังไม่เข้างาน', dim: true })) : []),
+          ...(isToday ? staff.filter((s) => !s.working).map((s) => ({ id: s.id, title: s.nickname, sub: 'ยังไม่เข้างาน', dim: true, avatar: { name: s.nickname, photo: s.photo } })) : []),
         ]
       : [{ id: NONE, title: 'ยังไม่ระบุเตียง', sub: unassigned ? `${unassigned} รายการ` : 'ไม่มีรายการค้าง' }, ...beds.map((b) => ({ id: b.id, title: b.name, sub: b.room }))]
 

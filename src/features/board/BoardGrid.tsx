@@ -1,4 +1,5 @@
 import { CircleCheck, Clock, HandCoins, HandHeart, RotateCcw, Star, User } from 'lucide-react'
+import { StaffAvatar } from '@/components/StaffAvatar'
 import { DndContext, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { useEffect, useRef } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, paymentStatus } from '../../lib/format'
@@ -22,6 +23,7 @@ export interface Row {
   title: string
   sub?: string
   queuePos?: number | null
+  avatar?: { name: string; photo?: string }
   dim?: boolean
 }
 
@@ -121,11 +123,7 @@ export function BoardGrid({
         {rows.map((row) => (
           <div key={row.id} className={`flex border-b border-wood-100 ${row.dim ? 'opacity-55' : ''}`}>
             <div className="sticky left-0 z-10 flex shrink-0 items-center gap-2.5 border-r border-wood-200 bg-white px-3" style={{ width: LABEL_W, height: ROW_H }}>
-              {row.queuePos != null && (
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-wood-800 text-sm font-semibold text-white" title={`ลำดับคิว ${row.queuePos}`}>
-                  {row.queuePos}
-                </span>
-              )}
+              {row.avatar && <StaffAvatar name={row.avatar.name} photo={row.avatar.photo} queuePos={row.queuePos} />}
               <div className="min-w-0">
                 <div className="truncate font-medium">{row.title}</div>
                 {row.sub && <div className="truncate text-xs text-ink/55">{row.sub}</div>}

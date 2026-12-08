@@ -1,5 +1,7 @@
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays } from 'lucide-react'
+import { StaffAvatar } from '@/components/StaffAvatar'
 import { Button } from '@/components/ui/button'
+import { thaiDateLong, todayISO } from '@/lib/format'
 import { useState } from 'react'
 import { useStore } from '../../mock/store'
 import type { Staff } from '../../types'
@@ -28,7 +30,13 @@ export function AttendancePage() {
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-6">
-      <h1 className="text-2xl font-semibold">เข้างานวันนี้</h1>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 className="text-2xl font-semibold">เข้างาน</h1>
+        <p className="flex items-center gap-1.5 text-lg text-wood-800">
+          <CalendarDays className="size-5 self-center text-wood-600" aria-hidden />
+          {thaiDateLong(todayISO())}
+        </p>
+      </div>
       <p className="mt-1 text-sm text-ink/60">ลำดับคิว = ลำดับที่กดเริ่มงาน เลื่อนขึ้นลงได้ หมอที่เริ่มงานแล้วได้ประกันมือเต็มวัน</p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
@@ -37,7 +45,7 @@ export function AttendancePage() {
           <ol className="space-y-2">
             {working.map((s, i) => (
               <li key={s.id} className="flex items-center gap-3 rounded-xl border border-wood-100 bg-white px-3 py-2.5">
-                <span className="grid size-8 place-items-center rounded-full bg-wood-800 font-semibold text-white">{s.queuePos}</span>
+                <StaffAvatar name={s.nickname} photo={s.photo} queuePos={s.queuePos} />
                 <div className="flex-1">
                   <div className="font-medium">{s.nickname}</div>
                   <div className="text-xs text-ink/55">{s.type}</div>
@@ -62,6 +70,7 @@ export function AttendancePage() {
           <ul className="space-y-2">
             {off.map((s) => (
               <li key={s.id} className="flex items-center gap-3 rounded-xl border border-dashed border-wood-200 px-3 py-2.5">
+                <StaffAvatar name={s.nickname} photo={s.photo} className="opacity-70" />
                 <div className="flex-1">
                   <div className="font-medium">{s.nickname}</div>
                   <div className="text-xs text-ink/55">{s.type}</div>

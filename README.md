@@ -1,6 +1,6 @@
 # ThaiSpine — Frontend
 
-React + Vite + TypeScript + Tailwind v4 + shadcn/ui · ระบบ POS ร้านนวด (ออกแบบ: `../docs/architecture.md`)
+React + Vite + TypeScript + Tailwind v4 + shadcn/ui · ระบบ POS ร้านนวด (ออกแบบ: [docs/architecture.md](docs/architecture.md), สำรวจระบบเดิม: [docs/thaihandpos-survey.md](docs/thaihandpos-survey.md))
 
 ```
 npm install

@@ -19,6 +19,7 @@ export const addDays = (iso: string, n: number) => {
 export const isISODate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parseISO(s).getTime())
 /** อ. 8 ธ.ค. 2569 */
 export const thaiDate = (iso: string) => parseISO(iso).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+export const thaiDateLong = (iso: string) => parseISO(iso).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 export const baht = (satang: number) =>
   (satang / 100).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
