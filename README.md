@@ -1,0 +1,35 @@
+# ThaiSpine — Frontend
+
+React + Vite + TypeScript + Tailwind v4 + shadcn/ui · ระบบ POS ร้านนวด (ออกแบบ: `../docs/architecture.md`)
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm run build
+```
+
+ตอนนี้ใช้ข้อมูลจำลองใน `src/mock/` (รีเฟรชแล้วรีเซ็ต) — จะเปลี่ยนเป็น API เมื่อทำ `../ThaiSpine-backend`
+
+| หน้า | ไฟล์ |
+|---|---|
+| ตารางคิว + รายละเอียดออเดอร์ | `src/features/board/` |
+| จองคิว | `src/features/booking/BookingModal.tsx` |
+| ชำระเงิน | `src/features/payment/PaymentModal.tsx` |
+| เปิดกะแคชเชียร์ | `src/features/cashier/OpenShiftModal.tsx` |
+| เข้างาน / ลำดับคิว | `src/features/attendance/AttendancePage.tsx` |
+
+## ธีม (ตรวจกับ UI/UX Pro Max: App shell + Minimalism, density สูง)
+สีอยู่ใน `src/index.css` (`@theme`) ใช้ชื่อตามความหมาย ห้ามใส่ hex ตรงในคอมโพเนนต์
+| token | ใช้กับ |
+|---|---|
+| `wood-900` #33241A | แถบเมนูซ้าย |
+| `wood-800` #6B4A30 | ปุ่มหลัก, ปุ่มที่เลือกอยู่, เลขคิว |
+| `wood-100/200` | การ์ดจองแล้ว, เส้นขอบ |
+| `honey-*` | กำลังนวด |
+| `danger` | เส้นเวลาตอนนี้, ยกเลิก |
+| `leaf-*` | เสร็จสิ้น, ชำระแล้ว |
+ปุ่ม/ชิป/ช่องกรอกสูงขั้นต่ำ 40px (ใช้นิ้วบนแท็บเล็ตได้) · ฟอนต์ Anuphan
+
+## shadcn/ui
+คอมโพเนนต์อยู่ใน `src/components/ui/` (เพิ่มด้วย `npx shadcn@latest add <ชื่อ>`) ตัวแปรของ shadcn (`--primary`, `--border`, `--ring` …) ใน `:root` ของ `src/index.css` ผูกกับสีไม้ข้างบนแล้ว
+`Modal` → Dialog · รายละเอียดออเดอร์ → Sheet · ฟอร์มใช้ `Field` + `Input` / `Select` (ไม่ระบุ = ค่า `none`) · ชิปเลือกใช้ `ToggleGroup variant="chip"` · ขนาดปุ่ม/ช่องกรอกปรับเป็น 40px ใน `ui/` แล้ว · แจ้งเตือน → Sonner (`toast()`) · ปฏิทิน → Popover + Calendar (ปี พ.ศ.)

@@ -1,0 +1,48 @@
+import type { Order, PaymentStatus } from '../types'
+
+// ช่วงเวลาที่ตารางคิวแสดง / รับจองได้
+export const DAY_START = 10 * 60
+export const DAY_END = 24 * 60
+
+const pad = (n: number) => String(n).padStart(2, '0')
+export const parseISO = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+export const toISODate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const todayISO = () => toISODate(new Date())
+export const addDays = (iso: string, n: number) => {
+  const d = parseISO(iso)
+  d.setDate(d.getDate() + n)
+  return toISODate(d)
+}
+export const isISODate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parseISO(s).getTime())
+/** อ. 8 ธ.ค. 2569 */
+export const thaiDate = (iso: string) => parseISO(iso).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+
+export const baht = (satang: number) =>
+  (satang / 100).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+
+export const toSatang = (bahtText: string) => {
+  const n = Number.parseFloat(bahtText.replace(/,/g, ''))
+  return Number.isFinite(n) ? Math.round(n * 100) : 0
+}
+
+// รูปแบบเวลาไทย 13.00
+export const hhmm = (min: number) =>
+  `${String(Math.floor(min / 60) % 24).padStart(2, '0')}.${String(min % 60).padStart(2, '0')}`
+
+export const nowMinutes = () => {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
+}
+
+export const orderItems = (o: Order) => o.guests.flatMap((g) => g.items)
+export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + i.price, 0)
+export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount, 0) - o.tip
+
+export function paymentStatus(o: Order): PaymentStatus {
+  const paid = paidAmount(o)
+  if (paid <= 0) return 'unpaid'
+  return paid >= orderTotal(o) ? 'paid' : 'partial'
+}

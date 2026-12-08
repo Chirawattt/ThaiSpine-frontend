@@ -1,0 +1,92 @@
+// ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
+import { addDays, todayISO } from '../lib/format'
+import type { Bed, Channel, Guest, Item, Order, OrderStatus, Payment, Service, Staff } from '../types'
+
+const h = (hh: number, mm = 0) => hh * 60 + mm
+const B = (n: number) => n * 100
+
+const d = new Date()
+const TODAY = todayISO()
+const YESTERDAY = addDays(TODAY, -1)
+const TOMORROW = addDays(TODAY, 1)
+export const dayCode = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+
+export const staff: Staff[] = [
+  { id: 's1', nickname: 'ฝน', type: 'ประจำ', working: true, queuePos: 1 },
+  { id: 's2', nickname: 'แก้ว', type: 'ประจำ', working: true, queuePos: 2 },
+  { id: 's3', nickname: 'นก', type: 'ประจำ', working: true, queuePos: 3 },
+  { id: 's4', nickname: 'ต่าย', type: 'รายวัน', working: true, queuePos: 4 },
+  { id: 's5', nickname: 'เอ๋', type: 'รายวัน', working: true, queuePos: 5 },
+  { id: 's6', nickname: 'จอย', type: 'ประจำ', working: false, queuePos: null },
+  { id: 's7', nickname: 'ปุ้ย', type: 'รายวัน', working: false, queuePos: null },
+]
+
+export const beds: Bed[] = [
+  { id: 'A1', name: 'A1', room: 'ห้อง A ชั้น 1', kind: 'bed' },
+  { id: 'A2', name: 'A2', room: 'ห้อง A ชั้น 1', kind: 'bed' },
+  { id: 'B1', name: 'B1', room: 'ห้อง B ชั้น 1', kind: 'bed' },
+  { id: 'B2', name: 'B2', room: 'ห้อง B ชั้น 1', kind: 'bed' },
+  { id: 'C1', name: 'C1', room: 'ห้องคู่ C ชั้น 2', kind: 'bed' },
+  { id: 'C2', name: 'C2', room: 'ห้องคู่ C ชั้น 2', kind: 'bed' },
+  { id: 'F1', name: 'F1', room: 'โซนนวดเท้า', kind: 'chair' },
+  { id: 'F2', name: 'F2', room: 'โซนนวดเท้า', kind: 'chair' },
+  { id: 'F3', name: 'F3', room: 'โซนนวดเท้า', kind: 'chair' },
+]
+
+export const services: Service[] = [
+  { id: 'thai', name: 'นวดไทย', short: 'นวดไทย', bedKinds: ['bed'], variants: [{ duration: 60, price: B(400) }, { duration: 90, price: B(550) }, { duration: 120, price: B(700) }] },
+  { id: 'oil', name: 'นวดน้ำมันอโรมา', short: 'อโรมา', bedKinds: ['bed'], variants: [{ duration: 60, price: B(700) }, { duration: 90, price: B(950) }, { duration: 120, price: B(1200) }] },
+  { id: 'foot', name: 'นวดเท้า', short: 'นวดเท้า', bedKinds: ['chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
+  { id: 'neck', name: 'นวดคอ บ่า ไหล่', short: 'คอบ่าไหล่', bedKinds: ['bed', 'chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
+  { id: 'herbal', name: 'นวดประคบสมุนไพร', short: 'ประคบ', bedKinds: ['bed'], variants: [{ duration: 90, price: B(800) }] },
+]
+
+export const channels: Channel[] = [
+  { id: 'walkin', name: 'Walk-in', kind: 'walkin' },
+  { id: 'phone', name: 'โทรศัพท์', kind: 'booking' },
+  { id: 'line', name: 'LINE', kind: 'booking' },
+  { id: 'klook', name: 'Klook', kind: 'agency' },
+]
+
+export const cancelReasons = ['ลูกค้ายกเลิก', 'ลูกค้าเปลี่ยนเวลา', 'จองซ้ำ', 'หมอไม่ว่าง']
+
+let seq = 0
+const item = (serviceId: string, duration: number, start: number, staffId: string | null, bedId: string | null, isRequest = false): Item => {
+  const v = services.find((s) => s.id === serviceId)!.variants.find((x) => x.duration === duration)!
+  return { id: `i${++seq}`, serviceId, duration, price: v.price, start, staffId, bedId, isRequest }
+}
+const guest = (name: string, ...items: Item[]): Guest => ({ id: `g${++seq}`, name, items })
+const paid = (method: Payment['method'], amount: number, at: number): Payment => ({ id: `p${++seq}`, method, amount, at })
+const order = (n: number, channelId: string, status: OrderStatus, guests: Guest[], payments: Payment[] = [], extra: Partial<Order> = {}): Order => ({
+  id: `o${n}`,
+  orderNo: `${dayCode}-${String(n).padStart(3, '0')}`,
+  date: TODAY,
+  channelId,
+  status,
+  guests,
+  payments,
+  tip: 0,
+  ...extra,
+})
+
+export const orders: Order[] = [
+  order(1, 'walkin', 'completed', [guest('คุณมาลี', item('thai', 60, h(10, 30), 's1', 'A1'))], [paid('cash', B(400), h(11, 32))]),
+  order(2, 'line', 'completed', [guest('Anna', item('oil', 90, h(11), 's2', 'C1')), guest('Tom', item('oil', 90, h(11), 's3', 'C2'))], [paid('transfer', B(1900), h(12, 35))], { phone: '081-234-5678' }),
+  order(3, 'phone', 'in_service', [guest('คุณสมชาย', item('thai', 120, h(13), 's1', 'A1', true))], [], { phone: '089-111-2222', note: 'ปวดหลังล่าง เน้นเบา ๆ' }),
+  order(4, 'walkin', 'in_service', [guest('Walk-in', item('foot', 60, h(13, 30), 's4', 'F1'))]),
+  order(5, 'klook', 'booked', [guest('Kenji', item('oil', 60, h(15), 's5', 'B1'))], [], { agencyRef: 'KL-88412' }),
+  order(6, 'phone', 'booked', [guest('คุณนิด', item('neck', 30, h(15, 30), null, null))], [], { phone: '086-555-0101' }),
+  order(7, 'line', 'booked', [guest('คุณเจน', item('herbal', 90, h(17), 's2', 'B2', true))]),
+  order(8, 'walkin', 'cancelled', [guest('Walk-in', item('thai', 60, h(12), 's4', 'A2'))], [], { cancelReason: 'ลูกค้าเปลี่ยนเวลา' }),
+  order(9, 'phone', 'booked', [guest('คุณปอ', item('foot', 60, h(19), 's3', 'F2'))]),
+  // เมื่อวาน
+  order(10, 'walkin', 'completed', [guest('คุณวิทย์', item('thai', 90, h(11), 's1', 'A1'))], [paid('cash', B(550), h(12, 35))], { date: YESTERDAY }),
+  order(11, 'line', 'completed', [guest('Mia', item('oil', 60, h(14), 's2', 'B1'))], [paid('card', B(700), h(15, 5))], { date: YESTERDAY }),
+  order(12, 'phone', 'no_show', [guest('คุณต้น', item('neck', 60, h(16), 's3', 'A2'))], [], { date: YESTERDAY }),
+  // พรุ่งนี้
+  order(13, 'phone', 'booked', [guest('คุณแพร', item('herbal', 90, h(13), 's2', 'B2', true))], [], { date: TOMORROW, phone: '081-777-8888' }),
+  order(14, 'klook', 'booked', [guest('Lucas', item('oil', 90, h(15), 's6', 'C1')), guest('Emma', item('oil', 90, h(15), 's7', 'C2'))], [], { date: TOMORROW, agencyRef: 'KL-90233' }),
+  order(15, 'line', 'booked', [guest('คุณบี', item('foot', 60, h(18), null, null))], [], { date: TOMORROW }),
+]
+
+export const lastShiftClose = B(2000)

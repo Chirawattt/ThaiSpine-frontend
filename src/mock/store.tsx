@@ -1,0 +1,120 @@
+// state จำลองในหน่วยความจำ ให้ลองกดใช้งาน UI ได้ (รีเฟรชแล้วหาย) — shortcut: แทนด้วย TanStack Query + API เมื่อทำ backend
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
+import type { Item, Order, Payment, Shift, Staff } from '../types'
+import * as mock from './data'
+
+type NewPayment = Omit<Payment, 'id' | 'at'>
+export type MovePatch = Partial<Pick<Item, 'start' | 'staffId' | 'bedId' | 'isRequest'>>
+
+interface Store {
+  orders: Order[]
+  staff: Staff[]
+  shift: Shift | null
+  lastClose: number
+  shiftPrompt: (() => void) | null
+  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
+  updateOrder: (id: string, patch: Partial<Order>) => void
+  pay: (id: string, payments: NewPayment[], tip: number) => void
+  setStaff: (s: Staff[]) => void
+  openShift: (counted: number) => void
+  /** ทำ fn ถ้ากะเปิดอยู่ ไม่งั้นเปิดหน้าต่างเปิดกะก่อน แล้วค่อยทำ */
+  withShift: (fn: () => void) => void
+  cancelShiftPrompt: () => void
+  isFree: (kind: 'staffId' | 'bedId', id: string, date: string, start: number, end: number, ignoreItemId?: string) => boolean
+  /** หมอที่รับคิววันนั้นได้: วันนี้ = คนที่เข้างาน เรียงตามคิว · วันอื่น = ทุกคน (ตารางลงงานล่วงหน้ายังไม่ทำ) */
+  staffOnDate: (date: string) => Staff[]
+  /** ย้ายเวลา/หมอ/เตียงของรายการ — คืนข้อความเหตุผลถ้าย้ายไม่ได้ */
+  moveItem: (orderId: string, itemId: string, patch: MovePatch) => string | null
+}
+
+const Ctx = createContext<Store | null>(null)
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [orders, setOrders] = useState(mock.orders)
+  const [staff, setStaff] = useState(mock.staff)
+  const [shift, setShift] = useState<Shift | null>(null)
+  const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
+
+  const store: Store = {
+    orders,
+    staff,
+    shift,
+    lastClose: mock.lastShiftClose,
+    shiftPrompt,
+    addOrder: (o) =>
+      setOrders((all) => {
+        const n = all.length + 1
+        return [...all, { ...o, id: `o${Date.now()}`, orderNo: `${mock.dayCode}-${String(n).padStart(3, '0')}` }]
+      }),
+    updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
+    pay: (id, payments, tip) => {
+      const at = nowMinutes()
+      setOrders((all) =>
+        all.map((o) =>
+          o.id === id
+            ? { ...o, tip: o.tip + tip, payments: [...o.payments, ...payments.map((p, i) => ({ ...p, id: `p${Date.now()}${i}`, at }))] }
+            : o,
+        ),
+      )
+      // เงินสดเข้าลิ้นชัก, ทิปจ่ายหมอออกจากลิ้นชักทันที (architecture 5.12)
+      const cashIn = payments.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0)
+      setShift((s) => (s ? { ...s, cash: s.cash + cashIn - tip } : s))
+    },
+    setStaff,
+    openShift: (counted) => {
+      setShift({ no: `20${mock.dayCode}-1`, openedAt: nowMinutes(), counted, cash: counted })
+      shiftPrompt?.()
+      setShiftPrompt(null)
+    },
+    withShift: (fn) => (shift ? fn() : setShiftPrompt(() => fn)),
+    cancelShiftPrompt: () => setShiftPrompt(null),
+    staffOnDate: (date) =>
+      date === todayISO() ? staff.filter((s) => s.working).sort((a, b) => a.queuePos! - b.queuePos!) : staff,
+    isFree: (kind, id, date, start, end, ignoreItemId) =>
+      !orders.some(
+        (o) =>
+          o.date === date &&
+          o.status !== 'cancelled' &&
+          o.status !== 'no_show' &&
+          o.guests.some((g) => g.items.some((i) => i.id !== ignoreItemId && i[kind] === id && i.start < end && start < i.start + i.duration)),
+      ),
+    moveItem: (orderId, itemId, patch) => {
+      const order = orders.find((o) => o.id === orderId)
+      const item = order?.guests.flatMap((g) => g.items).find((i) => i.id === itemId)
+      if (!order || !item) return 'ไม่พบรายการนี้'
+      const today = todayISO()
+      if (order.date < today) return 'คิวของวันที่ผ่านมาแล้วย้ายไม่ได้'
+      const next = { ...item, ...patch }
+      const end = next.start + next.duration
+      const range = `${hhmm(next.start)} - ${hhmm(end)}`
+      if (next.start < DAY_START || end > DAY_END) return `ช่วง ${range} อยู่นอกเวลาเปิดร้าน`
+      if (next.staffId) {
+        const s = staff.find((x) => x.id === next.staffId)!
+        if (order.date === today && !s.working) return `${s.nickname} ยังไม่เข้างาน`
+        if (!store.isFree('staffId', s.id, order.date, next.start, end, item.id)) return `${s.nickname} มีคิวอื่นช่วง ${range}`
+      }
+      if (next.bedId) {
+        const bed = mock.beds.find((b) => b.id === next.bedId)!
+        const svc = mock.services.find((x) => x.id === next.serviceId)!
+        if (!svc.bedKinds.includes(bed.kind)) return `${svc.name} ใช้${bed.kind === 'chair' ? 'เก้าอี้' : 'เตียง'} ${bed.name} ไม่ได้`
+        if (!store.isFree('bedId', bed.id, order.date, next.start, end, item.id)) return `${bed.kind === 'chair' ? 'เก้าอี้' : 'เตียง'} ${bed.name} ไม่ว่างช่วง ${range}`
+      }
+      // เปลี่ยนหมอแล้ว "ลูกค้าขอ" ไม่ใช่หมอคนเดิมอีกต่อไป
+      if (patch.staffId !== undefined && patch.staffId !== item.staffId && patch.isRequest === undefined) next.isRequest = false
+      setOrders((all) =>
+        all.map((o) => (o.id !== orderId ? o : { ...o, guests: o.guests.map((g) => ({ ...g, items: g.items.map((i) => (i.id === itemId ? next : i)) })) })),
+      )
+      return null
+    },
+  }
+
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useStore() {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore ต้องอยู่ใน StoreProvider')
+  return s
+}
