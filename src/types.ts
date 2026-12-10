@@ -81,11 +81,33 @@ export interface Order {
   cancelReason?: string
 }
 
+/** in/out = กรอกเอง · order = เงินสดจากออเดอร์ (อัตโนมัติ) · tip = จ่ายทิปหมอจากลิ้นชัก (อัตโนมัติ) */
+export type CashKind = 'in' | 'out' | 'order' | 'tip'
+export interface CashEntry {
+  id: string
+  kind: CashKind
+  category: string
+  /** สตางค์: + เข้า / − ออก */
+  amount: number
+  note: string
+  /** นาทีจากเที่ยงคืน */
+  at: number
+}
+
+// architecture 5.12 — ยอดในลิ้นชัก = counted + ผลรวม entries (ไม่เก็บยอดสะสม)
 export interface Shift {
   no: string
+  /** YYYY-MM-DD */
+  date: string
   openedAt: number
+  /** ยอดที่นับได้ตอนเปิดกะ */
   counted: number
-  cash: number
+  openNote?: string
+  entries: CashEntry[]
+  closedAt?: number
+  closeExpected?: number
+  closeCounted?: number
+  closeNote?: string
 }
 
 export type Gender = 'female' | 'male' | 'other'

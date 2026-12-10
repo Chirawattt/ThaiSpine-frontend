@@ -2,6 +2,7 @@ import { CalendarClock, ChartColumn, HandCoins, PanelLeftClose, PanelLeftOpen, R
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
+import { drawerCash } from '@/lib/cashier'
 import { baht } from '@/lib/format'
 import { OpenShiftModal } from '../features/cashier/OpenShiftModal'
 import { useStore } from '../mock/store'
@@ -85,13 +86,13 @@ export function Layout() {
           {shift ? (
             <div
               className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-xs ${open ? '' : 'justify-center'}`}
-              title={`กะ ${shift.no} เปิดอยู่ · ลิ้นชัก ฿${baht(shift.cash)}`}
+              title={`กะ ${shift.no} เปิดอยู่ · ลิ้นชัก ฿${baht(drawerCash(shift))}`}
             >
               <span className="size-2.5 shrink-0 rounded-full bg-leaf-600 ring-2 ring-leaf-100/30" aria-hidden />
               {open ? (
                 <span>
                   <span className="block font-medium text-white">กะ {shift.no} เปิดอยู่</span>
-                  <span className="text-wood-200">ลิ้นชัก ฿{baht(shift.cash)}</span>
+                  <span className="text-wood-200">ลิ้นชัก ฿{baht(drawerCash(shift))}</span>
                 </span>
               ) : (
                 <span className="sr-only">กะ {shift.no} เปิดอยู่</span>

@@ -81,8 +81,8 @@ export function BoardPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-wood-200 bg-white px-5 py-2.5">
-        <h1 className="text-xl font-semibold">ตารางคิว</h1>
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 pt-5 pb-4">
+        <h1 className="text-2xl font-semibold">ตารางคิว</h1>
         <DateNav date={date} onChange={setDate} />
 
         <dl className="ml-auto flex gap-4 text-sm text-ink/60">

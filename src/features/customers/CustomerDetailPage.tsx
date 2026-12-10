@@ -69,26 +69,26 @@ export function CustomerDetailPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-wood-200 bg-white px-5 py-2.5">
-        <Button variant="ghost" size="icon" aria-label="กลับไปหน้าลูกค้า" title="กลับไปหน้าลูกค้า" onClick={() => navigate('/customers')}>
-          <ArrowLeft />
-        </Button>
-        <StaffAvatar name={c.nickname} />
-        <div className="min-w-0">
-          <h1 className="truncate text-xl leading-tight font-semibold">{c.nickname}</h1>
-          <p className="text-xs text-ink/55">สมาชิก #{c.memberCode} · สร้างเมื่อ {thaiDateShort(c.createdAt)}</p>
-        </div>
-        <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={() => setEditing(true)}>
-            <Pencil /> แก้ไขข้อมูล
-          </Button>
-          <Button onClick={() => setBooking(true)}>
-            <CalendarPlus /> จองคิว
-          </Button>
-        </div>
-      </header>
-
       <div className="min-h-0 flex-1 space-y-4 overflow-auto p-5">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant="ghost" size="icon" aria-label="กลับไปหน้าลูกค้า" title="กลับไปหน้าลูกค้า" onClick={() => navigate('/customers')}>
+            <ArrowLeft />
+          </Button>
+          <StaffAvatar name={c.nickname} />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl leading-tight font-semibold">{c.nickname}</h1>
+            <p className="text-xs text-ink/55">สมาชิก #{c.memberCode} · สร้างเมื่อ {thaiDateShort(c.createdAt)}</p>
+          </div>
+          <div className="ml-auto flex gap-2">
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              <Pencil /> แก้ไขข้อมูล
+            </Button>
+            <Button onClick={() => setBooking(true)}>
+              <CalendarPlus /> จองคิว
+            </Button>
+          </div>
+        </header>
+
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="ยอดซื้อรวม" value={`฿${baht(s.spent)}`} />
           <Stat label="จำนวนครั้งที่มา" value={`${s.visits} ครั้ง`} />

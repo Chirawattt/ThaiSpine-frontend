@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { Bed, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, Staff } from '../types'
+import type { Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, Shift, Staff } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -123,7 +123,26 @@ export const orders = seed.map((o) => ({
   guests: o.guests.map((g) => (byName.has(g.name) ? { ...g, customerId: byName.get(g.name) } : g)),
 }))
 
-export const lastShiftClose = B(2000)
+
+// กะที่ปิดแล้ว เก่าสุดก่อน — ยอดเปิดกะถัดไป = ยอดนับตอนปิดกะก่อนหน้า
+const entry = (id: string, kind: CashEntry['kind'], category: string, amount: number, note: string, at: number): CashEntry => ({ id, kind, category, amount, note, at })
+const shiftNo = (date: string) => `${date.replaceAll('-', '')}-1`
+const D2 = addDays(TODAY, -2)
+const D1 = addDays(TODAY, -1)
+export const pastShifts: Shift[] = [
+  { no: shiftNo(D2), date: D2, openedAt: h(9), counted: B(2500), entries: [
+      entry('e1', 'order', 'บริการ', B(800), `#${orderNoFor(D2, 2)}`, h(12)),
+      entry('e2', 'order', 'บริการ', B(550), `#${orderNoFor(D2, 4)}`, h(15)),
+      entry('e4', 'tip', 'ทิปหมอ', -B(50), `ทิป #${orderNoFor(D2, 4)}`, h(15, 5)),
+      entry('e3', 'out', 'ค่าน้ำ', -B(350), 'ค่าน้ำประปา', h(16)),
+    ], closedAt: h(21), closeExpected: B(3450), closeCounted: B(3400), closeNote: 'ทอนเงินลูกค้าผิด 50 บาท' },
+  { no: shiftNo(D1), date: D1, openedAt: h(9), counted: B(3400), entries: [
+      entry('e5', 'order', 'บริการ', B(700), `#${orderNoFor(D1, 1)}`, h(11)),
+      entry('e6', 'order', 'บริการ', B(400), `#${orderNoFor(D1, 3)}`, h(14)),
+      entry('e7', 'out', 'ซื้อของเข้าร้าน', -B(1500), 'น้ำมันนวด ผ้าขนหนู', h(15)),
+      entry('e8', 'out', 'ค่าไฟ', -B(1000), 'ค่าไฟประจำเดือน', h(17)),
+    ], closedAt: h(21), closeExpected: B(2000), closeCounted: B(2000) },
+]
 
 // แพ็กเกจตัวอย่าง (ยังไม่มีหน้าขาย/หักแพ็กเกจ — แสดงประวัติอย่างเดียว)
 export const customerPackages: CustomerPackage[] = [

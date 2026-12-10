@@ -1,12 +1,14 @@
 // state จำลองในหน่วยความจำ ให้ลองกดใช้งาน UI ได้ (รีเฟรชแล้วหาย) — shortcut: แทนด้วย TanStack Query + API เมื่อทำ backend
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
+import { drawerCash } from '../lib/cashier'
 import { samePhone } from '../lib/customer'
-import type { Customer, Item, Order, Payment, Shift, Staff } from '../types'
+import type { CashEntry, Customer, Item, Order, Payment, Shift, Staff } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
 export type NewCustomer = Omit<Customer, 'id' | 'memberCode' | 'createdAt'>
+export type NewCash = Pick<CashEntry, 'category' | 'note'> & { amount: number }
 export type MovePatch = Partial<Pick<Item, 'start' | 'staffId' | 'bedId' | 'isRequest'>>
 
 interface Store {
@@ -17,14 +19,22 @@ interface Store {
   addCustomer: (c: NewCustomer) => { id: string } | { error: string }
   updateCustomer: (id: string, patch: Partial<NewCustomer>) => string | null
   addCustomerNote: (id: string, text: string) => void
+  /** กะที่เปิดอยู่ */
   shift: Shift | null
+  /** กะที่ปิดแล้ว เก่าสุดก่อน */
+  shifts: Shift[]
+  /** ยอดนับตอนปิดกะล่าสุด = ยอดคาดหวังตอนเปิดกะถัดไป */
   lastClose: number
+  cashCategories: { in: string[]; out: string[] }
+  /** นำเงินเข้า/ออกลิ้นชัก — amount เป็นจำนวนบวกเสมอ */
+  addCash: (kind: 'in' | 'out', c: NewCash) => void
+  closeShift: (counted: number, note: string) => void
   shiftPrompt: (() => void) | null
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number) => void
   setStaff: (s: Staff[]) => void
-  openShift: (counted: number) => void
+  openShift: (counted: number, note: string) => void
   /** ทำ fn ถ้ากะเปิดอยู่ ไม่งั้นเปิดหน้าต่างเปิดกะก่อน แล้วค่อยทำ */
   withShift: (fn: () => void) => void
   cancelShiftPrompt: () => void
@@ -42,6 +52,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [staff, setStaff] = useState(mock.staff)
   const [customers, setCustomers] = useState(mock.customers)
   const [shift, setShift] = useState<Shift | null>(null)
+  const [shifts, setShifts] = useState(mock.pastShifts)
+  const [cashCategories, setCashCategories] = useState({ in: ['นำเงินเข้า'], out: ['นำเงินออก', 'ซื้อของเข้าร้าน', 'ค่าไฟ'] })
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const store: Store = {
@@ -65,7 +77,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addCustomerNote: (id, text) =>
       setCustomers((all) => all.map((c) => (c.id === id ? { ...c, notes: [...c.notes, { text, at: todayISO() }] } : c))),
     shift,
-    lastClose: mock.lastShiftClose,
+    shifts,
+    lastClose: shifts.at(-1)?.closeCounted ?? 0,
+    cashCategories,
+    addCash: (kind, c) => {
+      const entry: CashEntry = { id: `e${Date.now()}`, kind, category: c.category, amount: kind === 'in' ? c.amount : -c.amount, note: c.note, at: nowMinutes() }
+      setShift((s) => (s ? { ...s, entries: [...s.entries, entry] } : s))
+      setCashCategories((all) => (all[kind].includes(c.category) ? all : { ...all, [kind]: [...all[kind], c.category] }))
+    },
+    closeShift: (counted, note) => {
+      if (!shift) return
+      const closed: Shift = { ...shift, closedAt: nowMinutes(), closeExpected: drawerCash(shift), closeCounted: counted, closeNote: note }
+      setShifts((all) => [...all, closed])
+      setShift(null)
+    },
     shiftPrompt,
     addOrder: (o) =>
       setOrders((all) => {
@@ -84,11 +109,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       )
       // เงินสดเข้าลิ้นชัก, ทิปจ่ายหมอออกจากลิ้นชักทันที (architecture 5.12)
       const cashIn = payments.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0)
-      setShift((s) => (s ? { ...s, cash: s.cash + cashIn - tip } : s))
+      const orderNo = orders.find((o) => o.id === id)?.orderNo ?? ''
+      const auto: CashEntry[] = []
+      if (cashIn > 0) auto.push({ id: `e${Date.now()}a`, kind: 'order', category: 'บริการ', amount: cashIn, note: `#${orderNo}`, at })
+      if (tip > 0) auto.push({ id: `e${Date.now()}b`, kind: 'tip', category: 'ทิปหมอ', amount: -tip, note: `ทิป #${orderNo}`, at })
+      setShift((s) => (s ? { ...s, entries: [...s.entries, ...auto] } : s))
     },
     setStaff,
-    openShift: (counted) => {
-      setShift({ no: `20${mock.dayCode}-1`, openedAt: nowMinutes(), counted, cash: counted })
+    openShift: (counted, note) => {
+      const date = todayISO()
+      const n = shifts.filter((s) => s.date === date).length + 1
+      setShift({ no: `${date.replaceAll('-', '')}-${n}`, date, openedAt: nowMinutes(), counted, openNote: note, entries: [] })
       shiftPrompt?.()
       setShiftPrompt(null)
     },

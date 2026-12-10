@@ -15,7 +15,7 @@ npm run build
 | ตารางคิว + รายละเอียดออเดอร์ | `src/features/board/` |
 | จองคิว | `src/features/booking/BookingModal.tsx` |
 | ชำระเงิน | `src/features/payment/PaymentModal.tsx` |
-| เปิดกะแคชเชียร์ | `src/features/cashier/OpenShiftModal.tsx` |
+| แคชเชียร์: กะปัจจุบัน (เงินเข้า/ออก), ปิดกะ, ประวัติกะ | `src/features/cashier/` |
 | เข้างาน / ลำดับคิว | `src/features/attendance/AttendancePage.tsx` |
 | ประวัติออเดอร์ (เรียง/ซ่อนคอลัมน์ได้) + ดาวน์โหลด Excel (CSV) | `src/features/history/` |
 | ลูกค้า: รายชื่อ, สร้าง/แก้ไข, หน้ารายละเอียด (สถิติ, ความต้องการพิเศษ, ประวัติออเดอร์ และแพ็กเกจ) | `src/features/customers/` |
