@@ -1,0 +1,33 @@
+import type { Customer, Order } from '../types'
+
+const digits = (p?: string) => (p ?? '').replace(/\D/g, '')
+export const samePhone = (a?: string, b?: string) => !!digits(a) && digits(a) === digits(b)
+
+export const genderLabel = { female: 'หญิง', male: 'ชาย', other: 'อื่น ๆ' } as const
+
+export const fullName = (c: Customer) => [c.firstName, c.lastName].filter(Boolean).join(' ')
+
+/** สถิติลูกค้า — นับเฉพาะออเดอร์ที่มาใช้บริการแล้ว (ไม่นับจองล่วงหน้า/ยกเลิก/ไม่มา) */
+export function customerStats(c: Customer, orders: Order[], today: string) {
+  const visits = orders
+    .filter((o) => o.date <= today && o.status !== 'cancelled' && o.status !== 'no_show' && o.status !== 'booked')
+    .map((o) => ({ o, items: o.guests.filter((g) => g.customerId === c.id).flatMap((g) => g.items) }))
+    .filter((v) => v.items.length > 0)
+    .sort((a, b) => b.o.date.localeCompare(a.o.date) || Math.min(...b.items.map((i) => i.start)) - Math.min(...a.items.map((i) => i.start)))
+  const items = visits.flatMap((v) => v.items)
+  const spent = items.reduce((s, i) => s + i.price, 0)
+  const top = (key: 'staffId' | 'serviceId') =>
+    [...items.reduce((m, i) => (i[key] ? m.set(i[key]!, (m.get(i[key]!) ?? 0) + 1) : m), new Map<string, number>())]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+  const last = visits[0]
+  return {
+    spent,
+    visits: visits.length,
+    last: last ? { date: last.o.date, start: Math.min(...last.items.map((i) => i.start)) } : null,
+    topStaff: top('staffId'),
+    topServices: top('serviceId'),
+    /** ทุกออเดอร์ของลูกค้า รวมที่จองล่วงหน้า/ยกเลิก */
+    orders: orders.filter((o) => o.guests.some((g) => g.customerId === c.id)),
+  }
+}

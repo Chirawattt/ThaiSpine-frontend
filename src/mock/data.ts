@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { Bed, Channel, Guest, Item, Order, OrderStatus, Payment, Service, Staff } from '../types'
+import type { Bed, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, Staff } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -85,11 +85,52 @@ const seed: Order[] = [
   order(10, 'walkin', 'completed', [guest('คุณวิทย์', item('thai', 90, h(11), 's1', 'A1'))], [paid('cash', B(550), h(12, 35))], { date: YESTERDAY }),
   order(11, 'line', 'completed', [guest('Mia', item('oil', 60, h(14), 's2', 'B1'))], [paid('card', B(700), h(15, 5))], { date: YESTERDAY }),
   order(12, 'phone', 'no_show', [guest('คุณต้น', item('neck', 60, h(16), 's3', 'A2'))], [], { date: YESTERDAY }),
+  // ย้อนหลัง (ให้หน้าลูกค้ามีประวัติ)
+  order(16, 'phone', 'completed', [guest('คุณสมชาย', item('thai', 120, h(14), 's1', 'A1', true))], [paid('cash', B(700), h(16, 5))], { date: addDays(TODAY, -7), phone: '089-111-2222' }),
+  order(17, 'phone', 'completed', [guest('คุณสมชาย', item('herbal', 90, h(15), 's1', 'B2', true))], [paid('transfer', B(800), h(16, 35))], { date: addDays(TODAY, -21), phone: '089-111-2222' }),
+  order(18, 'walkin', 'completed', [guest('คุณมาลี', item('foot', 60, h(11), 's3', 'F1'))], [paid('cash', B(400), h(12, 5))], { date: addDays(TODAY, -12) }),
+  order(19, 'line', 'completed', [guest('Anna', item('oil', 60, h(16), 's2', 'B1'))], [paid('card', B(700), h(17, 5))], { date: addDays(TODAY, -30), phone: '081-234-5678' }),
   // พรุ่งนี้
   order(13, 'phone', 'booked', [guest('คุณแพร', item('herbal', 90, h(13), 's2', 'B2', true))], [], { date: TOMORROW, phone: '081-777-8888' }),
   order(14, 'klook', 'booked', [guest('Lucas', item('oil', 90, h(15), 's6', 'C1')), guest('Emma', item('oil', 90, h(15), 's7', 'C2'))], [], { date: TOMORROW, agencyRef: 'KL-90233' }),
   order(15, 'line', 'booked', [guest('คุณบี', item('foot', 60, h(18), null, null))], [], { date: TOMORROW }),
 ]
-export const orders = seed.map((o) => ({ ...o, orderNo: orderNoFor(o.date, seed.filter((x) => x.date === o.date).indexOf(o) + 1) }))
+export const ageRanges = ['ต่ำกว่า 20', '20–29', '30–39', '40–49', '50 ขึ้นไป']
+export const nationalities = ['ไทย', 'จีน', 'ญี่ปุ่น', 'เกาหลี', 'อินเดีย', 'รัสเซีย', 'อเมริกัน', 'อังกฤษ', 'เยอรมัน', 'ฝรั่งเศส', 'อื่น ๆ']
+export const occupations = ['พนักงานบริษัท', 'ธุรกิจส่วนตัว', 'ข้าราชการ', 'นักเรียน/นักศึกษา', 'เกษียณ', 'อื่น ๆ']
+// รหัสสมาชิก = ปี ค.ศ. + เลขรัน 4 หลัก
+export const memberCodeFor = (n: number) => `${TODAY.slice(0, 4)}${String(n).padStart(4, '0')}`
+
+const birthdayThisMonth = `1988-${TODAY.slice(5, 7)}-${TODAY.slice(8, 10) === '28' ? '27' : '28'}`
+export const customers: Customer[] = [
+  { id: 'c1', memberCode: memberCodeFor(1), nickname: 'คุณมาลี', phone: '082-345-6789', firstName: 'มาลี', lastName: 'ศรีสุข', gender: 'female', ageRange: '50 ขึ้นไป', nationality: 'ไทย', occupation: 'เกษียณ', notes: [{ text: 'ความดันสูง ห้ามกดแรงบริเวณคอ', at: addDays(TODAY, -12) }], createdAt: addDays(TODAY, -90) },
+  { id: 'c2', memberCode: memberCodeFor(2), nickname: 'Anna', phone: '081-234-5678', firstName: 'Anna', lastName: 'Schmidt', gender: 'female', ageRange: '30–39', nationality: 'เยอรมัน', email: 'anna.s@example.com', notes: [{ text: 'ชอบน้ำมันกลิ่นลาเวนเดอร์', at: addDays(TODAY, -30) }], createdAt: addDays(TODAY, -30) },
+  { id: 'c3', memberCode: memberCodeFor(3), nickname: 'คุณสมชาย', phone: '089-111-2222', firstName: 'สมชาย', lastName: 'ใจดี', gender: 'male', ageRange: '40–49', nationality: 'ไทย', occupation: 'ธุรกิจส่วนตัว', birthday: birthdayThisMonth, lineId: 'somchai.j', notes: [{ text: 'ปวดหลังล่าง', at: addDays(TODAY, -21) }, { text: 'ปวดหลังล่าง เน้นเบา ๆ', at: TODAY }], createdAt: addDays(TODAY, -60) },
+  { id: 'c4', memberCode: memberCodeFor(4), nickname: 'คุณนิด', phone: '086-555-0101', gender: 'female', ageRange: '30–39', nationality: 'ไทย', notes: [], createdAt: addDays(TODAY, -5) },
+  { id: 'c5', memberCode: memberCodeFor(5), nickname: 'คุณวิทย์', phone: '084-222-3333', gender: 'male', ageRange: '20–29', nationality: 'ไทย', occupation: 'พนักงานบริษัท', notes: [], createdAt: addDays(TODAY, -2) },
+  { id: 'c6', memberCode: memberCodeFor(6), nickname: 'Mia', gender: 'female', ageRange: '20–29', nationality: 'อังกฤษ', notes: [], createdAt: addDays(TODAY, -1) },
+  { id: 'c7', memberCode: memberCodeFor(7), nickname: 'คุณต้น', phone: '087-444-5555', gender: 'male', nationality: 'ไทย', notes: [], createdAt: addDays(TODAY, -3) },
+  { id: 'c8', memberCode: memberCodeFor(8), nickname: 'คุณแพร', phone: '081-777-8888', firstName: 'แพรวา', gender: 'female', ageRange: '20–29', nationality: 'ไทย', notes: [{ text: 'แพ้น้ำมันงา', at: addDays(TODAY, -1) }], createdAt: addDays(TODAY, -1) },
+  { id: 'c9', memberCode: memberCodeFor(9), nickname: 'Kenji', gender: 'male', ageRange: '30–39', nationality: 'ญี่ปุ่น', notes: [], createdAt: TODAY },
+  { id: 'c10', memberCode: memberCodeFor(10), nickname: 'คุณหญิง', phone: '085-999-0000', gender: 'female', ageRange: '40–49', nationality: 'ไทย', notes: [], createdAt: addDays(TODAY, -120) },
+]
+
+// ผูกลูกค้าในออเดอร์ตัวอย่างกับฐานลูกค้า (ด้วยชื่อ)
+const byName = new Map(customers.map((c) => [c.nickname, c.id]))
+export const orders = seed.map((o) => ({
+  ...o,
+  orderNo: orderNoFor(o.date, seed.filter((x) => x.date === o.date).indexOf(o) + 1),
+  guests: o.guests.map((g) => (byName.has(g.name) ? { ...g, customerId: byName.get(g.name) } : g)),
+}))
 
 export const lastShiftClose = B(2000)
+
+// แพ็กเกจตัวอย่าง (ยังไม่มีหน้าขาย/หักแพ็กเกจ — แสดงประวัติอย่างเดียว)
+export const customerPackages: CustomerPackage[] = [
+  { id: 'p1', customerId: 'c3', name: 'นวดไทย 10 ครั้ง', kind: 'times', total: 10, left: 6, boughtAt: addDays(TODAY, -45), expiresAt: addDays(TODAY, 135) },
+  { id: 'p2', customerId: 'c3', name: 'บัตรเติมเงิน 3,000', kind: 'cash', total: B(3000), left: B(1200), boughtAt: addDays(TODAY, -30), expiresAt: addDays(TODAY, 150) },
+  { id: 'p3', customerId: 'c3', name: 'นวดเท้า 5 ครั้ง', kind: 'times', total: 5, left: 0, boughtAt: addDays(TODAY, -58), expiresAt: addDays(TODAY, 30) },
+  { id: 'p5', customerId: 'c3', name: 'นวดน้ำมัน 10 ชั่วโมง', kind: 'hours', total: 600, left: 240, boughtAt: addDays(TODAY, -20), expiresAt: addDays(TODAY, 160) },
+  { id: 'p6', customerId: 'c3', name: 'ส่วนลดสมาชิก 10%', kind: 'percent', total: 10, left: 3, boughtAt: addDays(TODAY, -15), expiresAt: addDays(TODAY, 75) },
+  { id: 'p4', customerId: 'c1', name: 'นวดน้ำมัน 5 ครั้ง', kind: 'times', total: 5, left: 2, boughtAt: addDays(TODAY, -80), expiresAt: addDays(TODAY, -10) },
+]

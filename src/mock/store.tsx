@@ -1,15 +1,22 @@
 // state จำลองในหน่วยความจำ ให้ลองกดใช้งาน UI ได้ (รีเฟรชแล้วหาย) — shortcut: แทนด้วย TanStack Query + API เมื่อทำ backend
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
-import type { Item, Order, Payment, Shift, Staff } from '../types'
+import { samePhone } from '../lib/customer'
+import type { Customer, Item, Order, Payment, Shift, Staff } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
+export type NewCustomer = Omit<Customer, 'id' | 'memberCode' | 'createdAt'>
 export type MovePatch = Partial<Pick<Item, 'start' | 'staffId' | 'bedId' | 'isRequest'>>
 
 interface Store {
   orders: Order[]
   staff: Staff[]
+  customers: Customer[]
+  /** คืน id ลูกค้าใหม่ หรือข้อความเหตุผลถ้าบันทึกไม่ได้ */
+  addCustomer: (c: NewCustomer) => { id: string } | { error: string }
+  updateCustomer: (id: string, patch: Partial<NewCustomer>) => string | null
+  addCustomerNote: (id: string, text: string) => void
   shift: Shift | null
   lastClose: number
   shiftPrompt: (() => void) | null
@@ -33,12 +40,30 @@ const Ctx = createContext<Store | null>(null)
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState(mock.orders)
   const [staff, setStaff] = useState(mock.staff)
+  const [customers, setCustomers] = useState(mock.customers)
   const [shift, setShift] = useState<Shift | null>(null)
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const store: Store = {
     orders,
     staff,
+    customers,
+    // กันเบอร์ซ้ำ (architecture 5.7: UNIQUE(store_id, phone))
+    addCustomer: (c) => {
+      const dup = c.phone && customers.find((x) => samePhone(x.phone, c.phone))
+      if (dup) return { error: `เบอร์นี้เป็นของ ${dup.nickname} อยู่แล้ว` }
+      const id = `c${Date.now()}`
+      setCustomers((all) => [...all, { ...c, id, memberCode: mock.memberCodeFor(all.length + 1), createdAt: todayISO() }])
+      return { id }
+    },
+    updateCustomer: (id, patch) => {
+      const dup = patch.phone && customers.find((x) => x.id !== id && samePhone(x.phone, patch.phone))
+      if (dup) return `เบอร์นี้เป็นของ ${dup.nickname} อยู่แล้ว`
+      setCustomers((all) => all.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+      return null
+    },
+    addCustomerNote: (id, text) =>
+      setCustomers((all) => all.map((c) => (c.id === id ? { ...c, notes: [...c.notes, { text, at: todayISO() }] } : c))),
     shift,
     lastClose: mock.lastShiftClose,
     shiftPrompt,

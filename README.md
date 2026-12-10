@@ -18,6 +18,7 @@ npm run build
 | เปิดกะแคชเชียร์ | `src/features/cashier/OpenShiftModal.tsx` |
 | เข้างาน / ลำดับคิว | `src/features/attendance/AttendancePage.tsx` |
 | ประวัติออเดอร์ (เรียง/ซ่อนคอลัมน์ได้) + ดาวน์โหลด Excel (CSV) | `src/features/history/` |
+| ลูกค้า: รายชื่อ, สร้าง/แก้ไข, หน้ารายละเอียด (สถิติ, ความต้องการพิเศษ, ประวัติออเดอร์ และแพ็กเกจ) | `src/features/customers/` |
 
 ## ธีม (ตรวจกับ UI/UX Pro Max: App shell + Minimalism, density สูง)
 สีอยู่ใน `src/index.css` (`@theme`) ใช้ชื่อตามความหมาย ห้ามใส่ hex ตรงในคอมโพเนนต์

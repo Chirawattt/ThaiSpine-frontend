@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { samePhone } from '@/lib/customer'
+import type { Customer } from '@/types'
 import { Modal } from '../../components/Modal'
 import { baht, DAY_END, DAY_START, hhmm } from '../../lib/format'
 import { beds, channels, services } from '../../mock/data'
@@ -16,6 +18,8 @@ export interface BookingInit {
   start: number
   staffId?: string | null
   bedId?: string | null
+  /** จองให้ลูกค้าคนนี้ (จากหน้าลูกค้า) */
+  customer?: Customer
 }
 
 interface GuestDraft {
@@ -25,6 +29,7 @@ interface GuestDraft {
   staffId: string | null
   bedId: string | null
   isRequest: boolean
+  customerId?: string
 }
 
 // Radix Select ใช้ค่าว่างไม่ได้ → ใช้ค่านี้แทน "ยังไม่ระบุ"
@@ -32,14 +37,14 @@ const NONE = 'none'
 const slots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => DAY_START + i * 15)
 
 export function BookingModal({ init, onClose }: { init: BookingInit; onClose: () => void }) {
-  const { staffOnDate, isFree, addOrder } = useStore()
+  const { staffOnDate, isFree, addOrder, customers } = useStore()
   const [channelId, setChannelId] = useState('walkin')
   const [agencyRef, setAgencyRef] = useState('')
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState(init.customer?.phone ?? '')
   const [note, setNote] = useState('')
   const [start, setStart] = useState(Math.max(DAY_START, init.start))
   const [guests, setGuests] = useState<GuestDraft[]>([
-    { name: '', serviceId: '', duration: 0, staffId: init.staffId ?? null, bedId: init.bedId ?? null, isRequest: !!init.staffId },
+    { name: init.customer?.nickname ?? '', serviceId: '', duration: 0, staffId: init.staffId ?? null, bedId: init.bedId ?? null, isRequest: !!init.staffId, customerId: init.customer?.id },
   ])
 
   const channel = channels.find((c) => c.id === channelId)!
@@ -67,6 +72,8 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
   const valid = guests.every((g) => g.serviceId && g.duration) && (channel.kind !== 'agency' || agencyRef.trim())
 
   const save = () => {
+    // เบอร์ตรงกับลูกค้าเดิม → ผูกออเดอร์กับลูกค้าคนแรกให้อัตโนมัติ
+    const known = guests[0].customerId ? undefined : customers.find((c) => samePhone(c.phone, phone))
     addOrder({
       channelId,
       agencyRef: agencyRef || undefined,
@@ -80,7 +87,8 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
         const price = services.find((s) => s.id === g.serviceId)!.variants.find((v) => v.duration === g.duration)!.price
         return {
           id: `g${Date.now()}${gi}`,
-          name: g.name.trim() || (channel.kind === 'walkin' ? 'Walk-in' : `ลูกค้า ${gi + 1}`),
+          name: g.name.trim() || (gi === 0 && known?.nickname) || (channel.kind === 'walkin' ? 'Walk-in' : `ลูกค้า ${gi + 1}`),
+          customerId: g.customerId ?? (gi === 0 ? known?.id : undefined),
           items: [{ id: `i${Date.now()}${gi}`, serviceId: g.serviceId, duration: g.duration, price, start, staffId: g.staffId, bedId: g.bedId, isRequest: g.isRequest }],
         }
       }),

@@ -1,0 +1,211 @@
+import { CalendarDays, ChevronDown } from 'lucide-react'
+import { useState } from 'react'
+import { th } from 'react-day-picker/locale'
+import { Modal } from '@/components/Modal'
+import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { genderLabel } from '@/lib/customer'
+import { parseISO, thaiDateLong, toISODate, todayISO } from '@/lib/format'
+import { ageRanges, nationalities, occupations } from '@/mock/data'
+import { useStore, type NewCustomer } from '@/mock/store'
+import type { Customer, Gender } from '@/types'
+
+const NONE = 'none'
+const THIS_MONTH = new Date()
+type Form = Omit<NewCustomer, 'notes'> & { note: string }
+type Errors = Partial<Record<'nickname' | 'phone' | 'email', string>>
+
+const ageFromBirthday = (iso: string) => {
+  const b = parseISO(iso)
+  const now = new Date()
+  const age = now.getFullYear() - b.getFullYear() - (now < new Date(now.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0)
+  return age < 20 ? ageRanges[0] : age >= 50 ? ageRanges[4] : ageRanges[Math.floor(age / 10) - 1]
+}
+
+/** สร้างลูกค้าใหม่ (ไม่ส่ง customer) หรือแก้ไขลูกค้าเดิม */
+export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Customer; onClose: () => void; onSaved?: (id: string) => void }) {
+  const { addCustomer, updateCustomer } = useStore()
+  const [f, setF] = useState<Form>(() => ({ ...customer, nickname: customer?.nickname ?? '', note: '' }))
+  const [errors, setErrors] = useState<Errors>({})
+  const extraKeys = ['firstName', 'lastName', 'birthday', 'occupation', 'email', 'taxId', 'address', 'lineId'] as const
+  // ข้อมูลเพิ่มเติมพับไว้ก่อน เปิดเองถ้าลูกค้าเดิมกรอกไว้แล้ว
+  const [more, setMore] = useState(() => extraKeys.some((k) => customer?.[k]))
+  const set = (patch: Partial<Form>) => setF((x) => ({ ...x, ...patch }))
+  const text = (k: keyof Form) => ({ value: (f[k] as string | undefined) ?? '', onChange: (e: { target: { value: string } }) => set({ [k]: e.target.value }) })
+
+  const save = () => {
+    const e: Errors = {}
+    if (!f.nickname.trim()) e.nickname = 'กรอกชื่อเล่น'
+    const digits = (f.phone ?? '').replace(/\D/g, '')
+    if (f.phone?.trim() && (digits.length < 9 || digits.length > 10)) e.phone = 'เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก'
+    if (f.email?.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = 'รูปแบบอีเมลไม่ถูกต้อง'
+    setErrors(e)
+    if (Object.keys(e).length) return
+
+    // ช่องว่าง = ไม่ระบุ
+    const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || undefined : v])) as Form
+    const { note, ...data } = clean
+    const payload = { ...data, nickname: data.nickname! }
+    if (customer) {
+      const err = updateCustomer(customer.id, payload)
+      if (err) return setErrors({ phone: err })
+      onSaved?.(customer.id)
+    } else {
+      const res = addCustomer({ ...payload, notes: note ? [{ text: note, at: todayISO() }] : [] })
+      if ('error' in res) return setErrors({ phone: res.error })
+      onSaved?.(res.id)
+    }
+    onClose()
+  }
+
+  const err = (k: keyof Errors) => (errors[k] ? { 'aria-invalid': true, 'aria-describedby': `cu-${k}-err` } : {})
+
+  return (
+    <Modal title={customer ? `แก้ไขข้อมูล ${customer.nickname}` : 'สร้างลูกค้า'} onClose={onClose} wide>
+      <form
+        className="contents"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+      >
+        <div className="space-y-4 px-5 py-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field data-invalid={!!errors.nickname}>
+              <FieldLabel htmlFor="cu-nickname">ชื่อเล่น <span className="text-danger">*</span></FieldLabel>
+              <Input id="cu-nickname" autoFocus {...text('nickname')} {...err('nickname')} />
+              {errors.nickname && <FieldError id="cu-nickname-err">{errors.nickname}</FieldError>}
+            </Field>
+            <Field data-invalid={!!errors.phone}>
+              <FieldLabel htmlFor="cu-phone">เบอร์โทร</FieldLabel>
+              <Input id="cu-phone" inputMode="tel" placeholder="08x-xxx-xxxx" {...text('phone')} {...err('phone')} />
+              {errors.phone && <FieldError id="cu-phone-err">{errors.phone}</FieldError>}
+            </Field>
+          </div>
+
+          {!customer && (
+            <Field>
+              <FieldLabel htmlFor="cu-note">ความต้องการพิเศษ</FieldLabel>
+              <Input id="cu-note" placeholder="เช่น ปวดหลังล่าง, แพ้น้ำมันบางชนิด" {...text('note')} />
+            </Field>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-[auto_1fr_1fr]">
+            <FieldSet>
+              <FieldLegend variant="label">เพศ</FieldLegend>
+              <ToggleGroup type="single" variant="chip" value={f.gender ?? ''} onValueChange={(v) => set({ gender: (v || undefined) as Gender | undefined })}>
+                {(Object.keys(genderLabel) as Gender[]).map((g) => <ToggleGroupItem key={g} value={g}>{genderLabel[g]}</ToggleGroupItem>)}
+              </ToggleGroup>
+            </FieldSet>
+            <PickOne id="cu-age" label="ช่วงอายุ" value={f.ageRange} options={ageRanges} onChange={(ageRange) => set({ ageRange })} />
+            <PickOne id="cu-nation" label="สัญชาติ" value={f.nationality} options={nationalities} onChange={(nationality) => set({ nationality })} />
+          </div>
+
+          <button
+            type="button"
+            className="flex min-h-10 items-center gap-1.5 text-sm font-medium text-wood-800 hover:underline"
+            aria-expanded={more}
+            aria-controls="cu-more"
+            onClick={() => setMore((m) => !m)}
+          >
+            <ChevronDown className={`size-4 transition-transform duration-150 ${more ? 'rotate-180' : ''}`} aria-hidden />
+            ข้อมูลเพิ่มเติม (ชื่อจริง วันเกิด ที่อยู่ ฯลฯ)
+          </button>
+
+          {more && (
+            <div id="cu-more" className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="cu-first">ชื่อจริง</FieldLabel>
+                <Input id="cu-first" {...text('firstName')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-last">นามสกุล</FieldLabel>
+                <Input id="cu-last" {...text('lastName')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-birthday">วันเกิด</FieldLabel>
+                <BirthdayPicker id="cu-birthday" value={f.birthday} onChange={(birthday) => set({ birthday, ageRange: ageFromBirthday(birthday) })} />
+              </Field>
+              <PickOne id="cu-job" label="อาชีพ" value={f.occupation} options={occupations} onChange={(occupation) => set({ occupation })} />
+              <Field data-invalid={!!errors.email}>
+                <FieldLabel htmlFor="cu-email">อีเมล</FieldLabel>
+                <Input id="cu-email" type="email" inputMode="email" {...text('email')} {...err('email')} />
+                {errors.email && <FieldError id="cu-email-err">{errors.email}</FieldError>}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-line">LINE ID</FieldLabel>
+                <Input id="cu-line" {...text('lineId')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cu-tax">เลขประจำตัวผู้เสียภาษี</FieldLabel>
+                <Input id="cu-tax" inputMode="numeric" {...text('taxId')} />
+              </Field>
+              <Field className="sm:col-span-2">
+                <FieldLabel htmlFor="cu-address">ที่อยู่ (สำหรับออกใบกำกับภาษี)</FieldLabel>
+                <Textarea id="cu-address" rows={2} {...text('address')} />
+              </Field>
+            </div>
+          )}
+        </div>
+
+        <footer className="flex justify-end gap-2 border-t border-wood-100 px-5 py-3.5">
+          <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
+          <Button type="submit">{customer ? 'บันทึก' : 'สร้างลูกค้า'}</Button>
+        </footer>
+      </form>
+    </Modal>
+  )
+}
+
+function PickOne({ id, label, value, options, onChange }: { id: string; label: string; value?: string; options: string[]; onChange: (v: string | undefined) => void }) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? undefined : v)}>
+        <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
+          {options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </Field>
+  )
+}
+
+function BirthdayPicker({ id, value, onChange }: { id: string; value?: string; onChange: (iso: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button id={id} type="button" variant="outline" className="w-full justify-start bg-white font-normal">
+          <CalendarDays className="text-wood-600" aria-hidden />
+          {value ? thaiDateLong(value) : <span className="text-ink/45">เลือกวันเกิด</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          locale={th}
+          captionLayout="dropdown"
+          className="[--cell-size:--spacing(10)]"
+          // ปี พ.ศ. ในตัวเลือกปี
+          formatters={{ formatYearDropdown: (y) => String(y.getFullYear() + 543) }}
+          startMonth={new Date(1930, 0)}
+          endMonth={THIS_MONTH}
+          defaultMonth={value ? parseISO(value) : new Date(1990, 0)}
+          selected={value ? parseISO(value) : undefined}
+          onSelect={(d) => {
+            if (d) onChange(toISODate(d))
+            setOpen(false)
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}

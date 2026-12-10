@@ -1,0 +1,59 @@
+import { baht, hhmm, orderItems, orderTotal, paymentStatus, thaiDateShort } from '@/lib/format'
+import { methodLabel, paymentLabel, statusDot, statusLabel } from '@/lib/labels'
+import type { Column } from '@/lib/table'
+import { channels, services } from '@/mock/data'
+import type { Order, Staff } from '@/types'
+
+const uniq = (xs: string[]) => [...new Set(xs)]
+
+export function toRow(o: Order, staff: Staff[]) {
+  const items = orderItems(o)
+  const start = Math.min(...items.map((i) => i.start))
+  return {
+    o,
+    start,
+    when: `${thaiDateShort(o.date)} ${hhmm(start)}`,
+    names: o.guests.map((g) => g.name).join(', '),
+    phone: o.phone ?? '',
+    services: uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)).join(', '),
+    therapists: uniq(items.map((i) => staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ')).join(', '),
+    channel: channels.find((c) => c.id === o.channelId)!.name + (o.agencyRef ? ` ${o.agencyRef}` : ''),
+    methods: uniq(o.payments.map((p) => methodLabel[p.method])).join(', '),
+    total: orderTotal(o),
+    pay: paymentStatus(o),
+  }
+}
+export type OrderRow = ReturnType<typeof toRow>
+
+const statusOrder = Object.keys(statusLabel)
+const payOrder = Object.keys(paymentLabel)
+export const live = (r: OrderRow) => r.o.status !== 'cancelled' && r.o.status !== 'no_show'
+
+// คอลัมน์กำหนดที่เดียว ใช้ทั้งหัวตาราง การเรียง และไฟล์ Excel
+export const orderColumns: Column<OrderRow>[] = [
+  { key: 'orderNo', label: 'รหัสออเดอร์', fixed: true, sort: (r) => r.o.orderNo, csv: (r) => r.o.orderNo,
+    // ปุ่มให้กดด้วยคีย์บอร์ดได้; คลิกทั้งแถวก็เปิดเหมือนกัน
+    cell: (r) => <button className="font-medium hover:underline">{r.o.orderNo}</button> },
+  { key: 'when', label: 'วัน-เวลา', className: 'whitespace-nowrap', sort: (r) => `${r.o.date} ${String(r.start).padStart(4, '0')}`, csv: (r) => r.when, cell: (r) => r.when },
+  { key: 'names', label: 'ลูกค้า', className: 'max-w-44 truncate', sort: (r) => r.names, csv: (r) => r.names, cell: (r) => <span title={r.names}>{r.names}</span> },
+  { key: 'phone', label: 'เบอร์โทร', sort: (r) => r.phone, csv: (r) => r.phone, cell: (r) => r.phone || '—' },
+  { key: 'services', label: 'บริการ', className: 'max-w-48 truncate', sort: (r) => r.services, csv: (r) => r.services, cell: (r) => <span title={r.services}>{r.services}</span> },
+  { key: 'therapists', label: 'หมอนวด', className: 'max-w-36 truncate', sort: (r) => r.therapists, csv: (r) => r.therapists, cell: (r) => <span title={r.therapists}>{r.therapists}</span> },
+  { key: 'channel', label: 'ช่องทางจอง', sort: (r) => r.channel, csv: (r) => r.channel, cell: (r) => r.channel },
+  { key: 'methods', label: 'ช่องทางชำระ', sort: (r) => r.methods, csv: (r) => r.methods, cell: (r) => r.methods || '—' },
+  { key: 'total', label: 'ยอด', csvLabel: 'ยอด (บาท)', right: true, className: 'font-medium', sort: (r) => r.total, csv: (r) => r.total / 100, cell: (r) => `฿${baht(r.total)}` },
+  { key: 'status', label: 'สถานะ', sort: (r) => statusOrder.indexOf(r.o.status), csv: (r) => statusLabel[r.o.status],
+    cell: (r) => (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span className={`size-2 rounded-full ${statusDot[r.o.status] ?? 'bg-zinc-400'}`} aria-hidden />
+        {statusLabel[r.o.status]}
+      </span>
+    ) },
+  { key: 'pay', label: 'การชำระ', sort: (r) => payOrder.indexOf(r.pay), csv: (r) => paymentLabel[r.pay],
+    cell: (r) => (
+      <span className={`rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${(r.pay === 'unpaid' || r.pay === 'partial') && live(r) ? 'font-medium ring-1 ring-ink/25' : 'text-ink/55'}`}>
+        {paymentLabel[r.pay]}
+      </span>
+    ) },
+]
+

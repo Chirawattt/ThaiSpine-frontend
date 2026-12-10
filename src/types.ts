@@ -53,6 +53,8 @@ export interface Item {
 export interface Guest {
   id: string
   name: string
+  /** order_guests.customer_id — ลูกค้า walk-in ที่ไม่ได้บันทึกจะไม่มี */
+  customerId?: string
   items: Item[]
 }
 
@@ -84,4 +86,54 @@ export interface Shift {
   openedAt: number
   counted: number
   cash: number
+}
+
+export type Gender = 'female' | 'male' | 'other'
+
+export interface CustomerNote {
+  text: string
+  /** YYYY-MM-DD */
+  at: string
+}
+
+// architecture 5.7 — ยอดซื้อ/จำนวนครั้ง/มาล่าสุด คำนวณจากออเดอร์ (ฝั่ง backend จะ cache ไว้)
+export interface Customer {
+  id: string
+  memberCode: string
+  nickname: string
+  phone?: string
+  firstName?: string
+  lastName?: string
+  gender?: Gender
+  ageRange?: string
+  nationality?: string
+  /** YYYY-MM-DD */
+  birthday?: string
+  occupation?: string
+  email?: string
+  taxId?: string
+  address?: string
+  lineId?: string
+  /** ความต้องการพิเศษ ใหม่สุดอยู่ท้าย */
+  notes: CustomerNote[]
+  /** YYYY-MM-DD */
+  createdAt: string
+}
+
+/**
+ * แพ็กเกจที่ลูกค้าซื้อไว้ — หน่วยของ total/left ขึ้นกับประเภท:
+ * cash = แทนเงินสด (สตางค์), times = จำนวนครั้ง, hours = ชั่วโมงบริการ (นาที), percent = ส่วนลด % (total = เปอร์เซ็นต์, left = ครั้งที่ใช้ได้เหลือ)
+ */
+export type PackageKind = 'cash' | 'times' | 'hours' | 'percent'
+export interface CustomerPackage {
+  id: string
+  customerId: string
+  name: string
+  kind: PackageKind
+  total: number
+  left: number
+  /** YYYY-MM-DD */
+  boughtAt: string
+  /** YYYY-MM-DD */
+  expiresAt: string
 }
