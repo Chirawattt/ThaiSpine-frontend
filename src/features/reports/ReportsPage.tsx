@@ -14,6 +14,7 @@ import { BarList, ColumnChart } from './charts'
 
 const seg = 'px-3 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900'
 const days = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0]
 const pct = (n: number, total: number) => (total ? `${Math.round((n / total) * 100)}%` : '0%')
 const money = (s: number) => `฿${baht(Math.round(s / 100) * 100)}`
 
@@ -55,9 +56,19 @@ export function ReportsPage() {
   const c = r.customers
   const perDay = dayMode === 'weekday'
   const dayData = perDay
-    ? r.weekdays.map((w, i) => ({ label: days[i], revenue: w.revenue, bills: w.bills }))
+    ? MON_FIRST.map((w) => ({ label: days[w], revenue: r.weekdays[w].revenue, bills: r.weekdays[w].bills }))
     : r.perDay.map((d) => ({ label: thaiDateShort(d.date).split(' ').slice(0, 2).join(' '), revenue: d.revenue, bills: d.bills }))
-  const whenText = perDay ? 'เฉลี่ยต่อวันนั้น ๆ ในช่วงที่เลือก' : 'รายวัน'
+  const dayToggle = (
+    <ToggleGroup type="single" variant="outline" spacing={0} value={dayMode} onValueChange={(v) => v && setDayMode(v as typeof dayMode)} aria-label="มุมมองกราฟ">
+      <ToggleGroupItem value="weekday" className={seg}>เฉลี่ยตามวันในสัปดาห์</ToggleGroupItem>
+      <ToggleGroupItem value="date" className={seg}>รายวัน</ToggleGroupItem>
+    </ToggleGroup>
+  )
+  // แถวสัดส่วน: "ไม่ระบุ" ไปท้ายสุดและไม่ถูกเน้น ที่เหลือเรียงมากไปน้อย
+  const demoRows = (list: { label: string; count: number }[]) =>
+    [...list]
+      .sort((a, b) => Number(a.label === 'ไม่ระบุ') - Number(b.label === 'ไม่ระบุ') || b.count - a.count)
+      .map((x) => ({ label: x.label, value: x.count, text: `${x.count} (${pct(x.count, c.unique)})`, muted: x.label === 'ไม่ระบุ' }))
 
   return (
     <div className="flex h-full flex-col">
@@ -96,7 +107,7 @@ export function ReportsPage() {
             </Card>
           </div>
 
-          <div className="space-y-4">
+          <div className="grid grid-rows-2 gap-4">
             <Card head="ต้นทุนบริการ" value={money(r.commissionCost)} tone="bg-honey-600">
               <Line label="ค่ามือหมอนวด (รวมส่วนต่างประกันมือ)" value={money(r.commissionCost)} />
             </Card>
@@ -156,30 +167,23 @@ export function ReportsPage() {
               rows={[
                 ...r.cancelReasons.map((x) => ({ label: `ยกเลิก: ${x.label}`, value: x.count, text: `${x.count}` })),
                 ...(c.noShow ? [{ label: 'ไม่มา', value: c.noShow, text: `${c.noShow}` }] : []),
-              ]}
+              ].sort((a, b) => b.value - a.value)}
             />
           </Panel>
         </div>
 
         {/* ยอดขายตามวัน */}
-        <div className="mt-4 flex items-center gap-3">
-          <ToggleGroup type="single" variant="outline" spacing={0} value={dayMode} onValueChange={(v) => v && setDayMode(v as typeof dayMode)} aria-label="มุมมองกราฟ">
-            <ToggleGroupItem value="weekday" className={seg}>ตามวันในสัปดาห์</ToggleGroupItem>
-            <ToggleGroupItem value="date" className={seg}>รายวัน</ToggleGroupItem>
-          </ToggleGroup>
-          <span className="text-sm text-ink/60">{whenText}</span>
-        </div>
-        <div className="mt-3 grid gap-4 lg:grid-cols-2">
-          <Panel title="ยอดขายตามวัน">
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <Panel title={perDay ? 'ยอดขายเฉลี่ยตามวันในสัปดาห์' : 'ยอดขายรายวัน'} action={dayToggle}>
             <ColumnChart
-              summary="ยอดขายตามวัน"
+              summary={perDay ? 'ยอดขายเฉลี่ยตามวันในสัปดาห์' : 'ยอดขายรายวัน'}
               ticks={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}K` : `${v}`)}
               data={dayData.map((d) => ({ label: d.label, value: d.revenue / 100, title: `${d.label}: ${money(d.revenue)}` }))}
             />
           </Panel>
-          <Panel title="จำนวนบิลตามวัน">
+          <Panel title={perDay ? 'จำนวนบิลเฉลี่ยตามวันในสัปดาห์' : 'จำนวนบิลรายวัน'} action={dayToggle}>
             <ColumnChart
-              summary="จำนวนบิลตามวัน"
+              summary={perDay ? 'จำนวนบิลเฉลี่ยตามวันในสัปดาห์' : 'จำนวนบิลรายวัน'}
               ticks={(v) => `${+v.toFixed(1)}`}
               data={dayData.map((d) => ({ label: d.label, value: d.bills, title: `${d.label}: ${+d.bills.toFixed(1)} บิล` }))}
             />
@@ -201,7 +205,7 @@ export function ReportsPage() {
           </Panel>
           {([['เพศ', r.gender], ['ช่วงอายุ', r.age], ['สัญชาติ', r.nationality]] as const).map(([title, list]) => (
             <Panel key={title} title={title}>
-              <BarList rows={list.map((x) => ({ label: x.label, value: x.count, text: `${x.count} (${pct(x.count, c.unique)})` }))} />
+              <BarList rows={demoRows(list)} />
             </Panel>
           ))}
         </div>
@@ -217,7 +221,7 @@ function Card({ head, value, sub, tone, children }: { head: string; value: strin
     <section className="overflow-hidden rounded-xl border border-wood-100 bg-white" aria-label={head}>
       <header className={`${tone} px-4 py-2.5 text-white`}>
         <p className="flex items-baseline justify-between gap-3"><span className="font-medium">{head}</span><span className="text-lg font-semibold tabular-nums">{value}</span></p>
-        {sub && <p className="text-xs text-white/85">{sub}</p>}
+        {sub && <p className="text-xs text-white">{sub}</p>}
       </header>
       <div className="space-y-1.5 p-4">{children}</div>
     </section>
@@ -235,12 +239,12 @@ function Panel({ title, hint, action, children }: { title: string; hint?: string
         <h2 className="font-semibold">{title}</h2>
         {action}
       </header>
-      {hint && <p className="-mt-2 mb-2 text-xs text-ink/55">{hint}</p>}
+      {hint && <p className="-mt-2 mb-2 text-xs text-ink/70">{hint}</p>}
       {children}
     </section>
   )
 }
 
 const Stat = ({ label, n, total }: { label: string; n: number; total?: number }) => (
-  <div className="flex justify-between gap-3"><dt>{label}</dt><dd className="tabular-nums">{n}{total !== undefined && <span className="text-ink/55"> ({pct(n, total)})</span>}</dd></div>
+  <div className="flex justify-between gap-3"><dt>{label}</dt><dd className="tabular-nums">{n}{total !== undefined && <span className="text-ink/70"> ({pct(n, total)})</span>}</dd></div>
 )
