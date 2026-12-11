@@ -44,7 +44,9 @@ export const productsTotal = (o: Order) => (o.products ?? []).reduce((s, l) => s
 export const addonsTotal = (i: Item) => (i.addons ?? []).reduce((s, a) => s + a.price, 0)
 /** ราคาบริการ + บริการเสริมของรายการ */
 export const itemTotal = (i: Item) => i.price + addonsTotal(i)
-export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + itemTotal(i), 0) + productsTotal(o)
+/** ยอดก่อนหักส่วนลด */
+export const grossTotal = (o: Order) => orderItems(o).reduce((s, i) => s + itemTotal(i), 0) + productsTotal(o)
+export const orderTotal = (o: Order) => grossTotal(o) - (o.discount?.amount ?? 0)
 /** แก้บริการเสริมได้ถึงก่อนรับเงินก้อนแรก (รวมตอนบริการเสร็จแล้วรอจ่าย) */
 export const canEditAddons = (o: Order) => ['booked', 'in_service', 'completed'].includes(o.status) && o.payments.length === 0
 /** ออเดอร์ขายสินค้าอย่างเดียว (ไม่มีลูกค้า/คิว) */
@@ -53,6 +55,8 @@ export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount
 
 export function paymentStatus(o: Order): PaymentStatus {
   const paid = paidAmount(o)
+  // ลด 100% = ยอดเป็น 0 แต่ถือว่าชำระแล้ว
+  if (o.discount && orderTotal(o) === 0) return 'paid'
   if (paid <= 0) return 'unpaid'
   return paid >= orderTotal(o) ? 'paid' : 'partial'
 }

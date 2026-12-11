@@ -128,6 +128,25 @@ export interface ProductLine {
   price: number
 }
 
+export interface Promotion {
+  id: string
+  name: string
+  kind: 'pct' | 'amount'
+  /** pct = เปอร์เซ็นต์ (1–100) · amount = สตางค์ */
+  value: number
+  /** ใช้ได้ตั้งแต่-ถึงวันที่ (รวมทั้งสองวัน) YYYY-MM-DD */
+  from: string
+  to: string
+  active: boolean
+}
+
+/** ส่วนลดโปรโมชั่นที่ใช้กับออเดอร์ — เก็บชื่อและยอดที่ลด ณ ตอนชำระ (แก้/ลบโปรทีหลังไม่กระทบออเดอร์เก่า) */
+export interface OrderDiscount {
+  promotionId: string
+  name: string
+  amount: number
+}
+
 export interface Payment {
   id: string
   method: PayMethod
@@ -147,6 +166,9 @@ export interface Order {
   /** ขายสินค้าอย่างเดียว = guests ว่าง + มี products */
   guests: Guest[]
   products?: ProductLine[]
+  /** เวลาขาย (นาทีจากเที่ยงคืน) ของออเดอร์ขายสินค้า — ลด 100% ไม่มีรายการชำระให้อ่านเวลา */
+  soldAt?: number
+  discount?: OrderDiscount
   payments: Payment[]
   tip: number
   note?: string

@@ -9,7 +9,7 @@ const uniq = (xs: string[]) => [...new Set(xs)]
 export function toRow(o: Order, staff: Staff[], services: Service[]) {
   const items = orderItems(o)
   // ออเดอร์ขายสินค้าไม่มีคิว → ใช้เวลารับเงิน
-  const start = items.length ? Math.min(...items.map((i) => i.start)) : (o.payments[0]?.at ?? 0)
+  const start = items.length ? Math.min(...items.map((i) => i.start)) : (o.payments[0]?.at ?? o.soldAt ?? 0)
   return {
     o,
     start,

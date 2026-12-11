@@ -1,4 +1,4 @@
-import { CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, UserCheck, Users, Wallet } from 'lucide-react'
+import { CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, TicketPercent, UserCheck, Users, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
@@ -34,6 +34,7 @@ const menu: MenuItem[] = [
       { to: '/settings/general', label: 'ทั่วไป', icon: SlidersHorizontal },
       { to: '/settings/store', label: 'ข้อมูลร้าน', icon: Store },
       { to: '/settings/services', label: 'บริการ', icon: HandHeart },
+      { to: '/settings/promotions', label: 'โปรโมชั่น', icon: TicketPercent },
     ],
   },
 ]

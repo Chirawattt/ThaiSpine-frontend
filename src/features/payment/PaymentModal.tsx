@@ -6,7 +6,8 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Modal } from '../../components/Modal'
-import { baht, orderTotal, paidAmount, toSatang } from '../../lib/format'
+import { baht, orderTotal, paidAmount, toSatang, todayISO } from '../../lib/format'
+import { promoAmount, promoLabel, promoLive } from '../../lib/promotion'
 import { methodLabel } from '../../lib/labels'
 import { useStore } from '../../mock/store'
 import type { Order, PayMethod } from '../../types'
@@ -15,13 +16,21 @@ const methods = Object.keys(methodLabel) as PayMethod[]
 
 /** จ่ายออเดอร์ที่มีอยู่ (orderId) หรือขายสินค้าใหม่ (sale) — ขายสินค้าสร้างออเดอร์ตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่ตัดสต็อก */
 export function PaymentModal({ orderId, sale, onClose }: { orderId?: string; sale?: { productId: string; qty: number }[]; onClose: () => void }) {
-  const { orders, services, products, pay, sellProducts } = useStore()
+  const { orders, services, products, promotions, pay, sellProducts } = useStore()
   const draft: Order | undefined = sale && {
     id: '', orderNo: 'ขายสินค้า', date: '', channelId: 'walkin', status: 'completed', guests: [], payments: [], tip: 0,
     products: sale.map((l) => { const p = products.find((x) => x.id === l.productId)!; return { id: l.productId, productId: l.productId, name: p.name, qty: l.qty, price: p.price } }),
   }
   const order = draft ?? orders.find((o) => o.id === orderId)!
-  const remaining = orderTotal(order) - paidAmount(order)
+  // โปรโมชั่น: ใช้ได้ครั้งเดียวต่อออเดอร์ (ถ้าเคยลดแล้วแสดงเป็นบรรทัดคงที่) และห้ามลดจนต่ำกว่ายอดที่จ่ายไปแล้ว
+  const base = orderTotal(order)
+  const paid = paidAmount(order)
+  const date = order.date || todayISO()
+  const [promoId, setPromoId] = useState('')
+  const avail = order.discount ? [] : promotions.filter((p) => promoLive(p, date) && promoAmount(p, base) <= base - paid)
+  const promo = avail.find((p) => p.id === promoId)
+  const discount = promo ? promoAmount(promo, base) : 0
+  const remaining = base - discount - paid
 
   const [tip, setTip] = useState('')
   const [rows, setRows] = useState<{ method: PayMethod; amount: string }[]>([{ method: 'cash', amount: String(remaining / 100) }])
@@ -65,6 +74,23 @@ export function PaymentModal({ orderId, sale, onClose }: { orderId?: string; sal
             {paidAmount(order) > 0 && (
               <div className="flex justify-between text-ink/60"><dt>ชำระไปแล้ว</dt><dd>฿{baht(paidAmount(order))}</dd></div>
             )}
+            {order.discount && <div className="flex justify-between text-leaf-600"><dt>โปรโมชั่น {order.discount.name}</dt><dd>−฿{baht(order.discount.amount)}</dd></div>}
+            {avail.length > 0 && (
+              <div className="space-y-1.5 py-1">
+                <dt className="text-ink/70">โปรโมชั่น</dt>
+                <dd>
+                  <ToggleGroup type="single" variant="chip" className="flex-wrap" aria-label="โปรโมชั่น" value={promoId} onValueChange={(v) => {
+                    setPromoId(v)
+                    const p = avail.find((x) => x.id === v)
+                    // จ่ายช่องทางเดียว → ยอดตามส่วนลดให้เลย
+                    if (rows.length === 1) setRow(0, { amount: String((base - (p ? promoAmount(p, base) : 0) - paid + toSatang(tip)) / 100) })
+                  }}>
+                    {avail.map((p) => <ToggleGroupItem key={p.id} value={p.id}>{p.name} ({promoLabel(p)})</ToggleGroupItem>)}
+                  </ToggleGroup>
+                </dd>
+              </div>
+            )}
+            {discount > 0 && <div className="flex justify-between text-leaf-600"><dt>ส่วนลด</dt><dd>−฿{baht(discount)}</dd></div>}
             <div className="flex justify-between"><dt>{order.guests.length ? 'ค่าบริการคงเหลือ' : 'ยอดสินค้า'}</dt><dd>฿{baht(remaining)}</dd></div>
             {order.guests.length > 0 && <div className="flex items-center justify-between gap-3">
               <dt>ทิป</dt>
@@ -140,7 +166,7 @@ export function PaymentModal({ orderId, sale, onClose }: { orderId?: string; sal
           disabled={!ok}
           onClick={() => {
             const payments = rows.map((r) => ({ method: r.method, amount: toSatang(r.amount) }))
-            const err = sale ? sellProducts(sale, payments) : (pay(order.id, payments, toSatang(tip)), null)
+            const err = sale ? sellProducts(sale, payments, promo?.id) : (pay(order.id, payments, toSatang(tip), promo?.id), null)
             if (err) return void toast.error(err)
             if (sale) toast.success('บันทึกการขายแล้ว')
             onClose()

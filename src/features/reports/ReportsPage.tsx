@@ -89,6 +89,7 @@ export function ReportsPage() {
             <Line label="รายรับจากการใช้บริการ" value={money(r.serviceRevenue)} />
             <Line label="รายรับบริการเสริม" value={money(r.addonRevenue)} />
             <Line label="ยอดขายสินค้า" value={money(r.productRevenue)} />
+            <Line label="ส่วนลดโปรโมชั่น" value={r.discountTotal ? `−${money(r.discountTotal)}` : money(0)} />
             <Line label="รายรับแคชเชียร์ (นำเงินเข้า)" value={money(r.cashIn)} />
             <Line label="ทิป" value={money(r.tips)} />
           </Card>

@@ -8,6 +8,7 @@ import { ReportsPage } from './features/reports/ReportsPage'
 import { GeneralPage } from './features/settings/GeneralPage'
 import { StorePage } from './features/settings/StorePage'
 import { CatalogPage } from './features/settings/services/CatalogPage'
+import { PromotionsPage } from './features/settings/promotions/PromotionsPage'
 import { WagesPage } from './features/wages/WagesPage'
 import { CashierPage } from './features/cashier/CashierPage'
 import { CustomerDetailPage } from './features/customers/CustomerDetailPage'
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
           { path: 'general', element: <GeneralPage /> },
           { path: 'store', element: <StorePage /> },
           { path: 'services', element: <CatalogPage /> },
+          { path: 'promotions', element: <PromotionsPage /> },
         ],
       },
     ],

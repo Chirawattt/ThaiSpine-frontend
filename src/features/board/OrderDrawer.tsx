@@ -99,6 +99,7 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
           )}
 
           <dl className="space-y-1 border-t border-wood-100 pt-3 text-sm">
+            {order.discount && <Line label={`โปรโมชั่น ${order.discount.name}`} value={`−฿${baht(order.discount.amount)}`} />}
             <Line label="ยอดรวม" value={`฿${baht(total)}`} strong />
             {order.payments.map((p) => (
               <Line key={p.id} label={`รับ${methodLabel[p.method]} ${hhmm(p.at)}`} value={`฿${baht(p.amount)}`} />

@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Product, ProductGroup, Service, ServiceGroup, Shift, Shop, Staff } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -50,6 +50,12 @@ export const services: Service[] = [
 
 export const addons: Addon[] = [
   { id: 'ad1', name: 'ยาหม่อง', groupIds: ['massage'], active: true, options: [{ id: 'ao1', name: 'ยาหม่อง', price: B(30), commission: B(0) }] },
+]
+
+export const promotions: Promotion[] = [
+  { id: 'pm1', name: 'ลดต้อนรับปลายปี', kind: 'pct', value: 10, from: addDays(TODAY, -10), to: addDays(TODAY, 20), active: true },
+  { id: 'pm2', name: 'ส่วนลดสมาชิก', kind: 'amount', value: B(50), from: addDays(TODAY, -30), to: addDays(TODAY, 200), active: true },
+  { id: 'pm3', name: 'โปรเดือนที่แล้ว', kind: 'pct', value: 15, from: addDays(TODAY, -60), to: addDays(TODAY, -20), active: true },
 ]
 
 export const productGroups: ProductGroup[] = [
