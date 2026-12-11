@@ -17,6 +17,7 @@ npm run build
 | ชำระเงิน | `src/features/payment/PaymentModal.tsx` |
 | แคชเชียร์: กะปัจจุบัน (เงินเข้า/ออก), ปิดกะ, ประวัติกะ | `src/features/cashier/` |
 | ค่ามือ: ค้างจ่ายรายคน/รายวัน (ประกันมือ), เคลียร์เป็นรอบ, ประวัติการเคลียร์, พิมพ์/คัดลอกใบค่ามือ (ไทย/อังกฤษ) | `src/features/wages/`, `src/lib/wage.ts` |
+| รายงาน: รายรับ/เงินเข้า/ต้นทุน, บริการยอดนิยม, ช่วงเวลา, ช่องทาง, สถิติลูกค้า, ดาวน์โหลด CSV | `src/features/reports/`, `src/lib/report.ts` |
 | เข้างาน / ลำดับคิว | `src/features/attendance/AttendancePage.tsx` |
 | ประวัติออเดอร์ (เรียง/ซ่อนคอลัมน์ได้) + ดาวน์โหลด Excel (CSV) | `src/features/history/` |
 | ลูกค้า: รายชื่อ, สร้าง/แก้ไข, หน้ารายละเอียด (สถิติ, ความต้องการพิเศษ, ประวัติออเดอร์ และแพ็กเกจ) | `src/features/customers/` |

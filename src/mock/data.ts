@@ -128,6 +128,7 @@ export const customers: Customer[] = [
 const byName = new Map(customers.map((c) => [c.nickname, c.id]))
 // ออเดอร์ย้อนหลัง 9 วัน (เสร็จแล้ว จ่ายเงินสด) ให้หน้าค่ามือมีข้อมูล — ไม่ผูกลูกค้า
 const pattern: [string, number][] = [['thai', 60], ['thai', 90], ['oil', 60], ['thai', 120], ['foot', 60], ['neck', 60], ['oil', 90], ['herbal', 90]]
+const regulars = ['คุณมาลี', 'Anna', 'คุณนิด', 'คุณวิทย์', 'Mia', 'คุณต้น', 'คุณหญิง']
 const past: Order[] = []
 for (let k = 1; k <= 9; k++)
   ['s1', 's2', 's3', 's4', 's5', 's6'].forEach((sid, j) => {
@@ -136,7 +137,15 @@ for (let k = 1; k <= 9; k++)
       const [svc, dur] = pattern[(k * 7 + j * 3 + t) % pattern.length]
       const start = h(10) + t * 150 + (j % 3) * 15
       const it = item(svc, dur, start, sid, null, (k + j + t) % 5 === 0)
-      past.push(order(100 + past.length, 'walkin', 'completed', [guest('Walk-in', it)], [paid('cash', it.price, start + dur + 5)], { date: addDays(TODAY, -k) }))
+      const x = k + j + t
+      // ผสมช่องทางจอง วิธีชำระ และลูกค้าประจำบางส่วน ให้หน้ารายงานไม่แบนเป็นสีเดียว
+      const who = x % 3 === 0 ? regulars[x % regulars.length] : 'Walk-in'
+      const method = (['cash', 'transfer', 'card', 'ewallet', 'transfer'] as const)[x % 5]
+      past.push(order(100 + past.length, ['walkin', 'phone', 'line', 'klook'][x % 4], 'completed', [guest(who, it)], [paid(method, it.price, start + dur + 5)], { date: addDays(TODAY, -k) }))
+    }
+    if ((k + j) % 7 === 3) {
+      const status = k % 2 ? 'cancelled' : 'no_show'
+      past.push(order(100 + past.length, 'phone', status, [guest('Walk-in', item('thai', 60, h(19), sid, null))], [], { date: addDays(TODAY, -k), ...(status === 'cancelled' ? { cancelReason: cancelReasons[(k + j) % cancelReasons.length] } : {}) }))
     }
   })
 const allSeed = [...seed, ...past]

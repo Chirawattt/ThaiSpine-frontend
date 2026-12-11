@@ -5,6 +5,7 @@ import { Layout } from './app/Layout'
 import { Placeholder } from './app/Placeholder'
 import { AttendancePage } from './features/attendance/AttendancePage'
 import { BoardPage } from './features/board/BoardPage'
+import { ReportsPage } from './features/reports/ReportsPage'
 import { WagesPage } from './features/wages/WagesPage'
 import { CashierPage } from './features/cashier/CashierPage'
 import { CustomerDetailPage } from './features/customers/CustomerDetailPage'
@@ -24,7 +25,7 @@ const router = createBrowserRouter([
       { path: '/customers/:id', element: <CustomerDetailPage /> },
       { path: '/cashier', element: <CashierPage /> },
       { path: '/wages', element: <WagesPage /> },
-      { path: '/reports', element: <Placeholder title="รายงาน" plan={['รายรับตามวันใช้บริการ', 'เงินเข้าตามเวลาชำระ แยกช่องทาง', 'Export workbook']} /> },
+      { path: '/reports', element: <ReportsPage /> },
       { path: '/settings', element: <Placeholder title="ตั้งค่า" plan={['ข้อมูลร้าน เวลาเปิดปิด', 'ห้อง/เตียง บริการ หมอนวด', 'ช่องทางจอง/รับเงิน ผู้ใช้และสิทธิ์']} /> },
     ],
   },
