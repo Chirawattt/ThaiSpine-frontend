@@ -132,3 +132,12 @@
     @apply font-sans;
   }
 }
+/* พิมพ์: เหลือเฉพาะ #print-root (ใบค่ามือ) */
+/* ใบค่ามือ: กระดาษสลิป 80 มม. ความยาวตามเนื้อหา (เหมือนใบเสร็จ) หนึ่งคนต่อหนึ่งใบ */
+@page wage { size: 80mm auto; margin: 4mm; }
+@media print {
+  body > *:not(#print-root) { display: none !important; }
+  #print-root { page: wage; }
+  #print-root > article { break-after: page; }
+  #print-root > article:last-child { break-after: auto; }
+}

@@ -36,11 +36,11 @@ export const beds: Bed[] = [
 ]
 
 export const services: Service[] = [
-  { id: 'thai', name: 'นวดไทย', short: 'นวดไทย', bedKinds: ['bed'], variants: [{ duration: 60, price: B(400) }, { duration: 90, price: B(550) }, { duration: 120, price: B(700) }] },
-  { id: 'oil', name: 'นวดน้ำมันอโรมา', short: 'อโรมา', bedKinds: ['bed'], variants: [{ duration: 60, price: B(700) }, { duration: 90, price: B(950) }, { duration: 120, price: B(1200) }] },
-  { id: 'foot', name: 'นวดเท้า', short: 'นวดเท้า', bedKinds: ['chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
-  { id: 'neck', name: 'นวดคอ บ่า ไหล่', short: 'คอบ่าไหล่', bedKinds: ['bed', 'chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
-  { id: 'herbal', name: 'นวดประคบสมุนไพร', short: 'ประคบ', bedKinds: ['bed'], variants: [{ duration: 90, price: B(800) }] },
+  { id: 'thai', name: 'นวดไทย', short: 'นวดไทย', nameEn: 'Thai Massage', bedKinds: ['bed'], variants: [{ duration: 60, price: B(400) }, { duration: 90, price: B(550) }, { duration: 120, price: B(700) }] },
+  { id: 'oil', name: 'นวดน้ำมันอโรมา', short: 'อโรมา', nameEn: 'Aroma Oil Massage', bedKinds: ['bed'], variants: [{ duration: 60, price: B(700) }, { duration: 90, price: B(950) }, { duration: 120, price: B(1200) }] },
+  { id: 'foot', name: 'นวดเท้า', short: 'นวดเท้า', nameEn: 'Foot Massage', bedKinds: ['chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
+  { id: 'neck', name: 'นวดคอ บ่า ไหล่', short: 'คอบ่าไหล่', nameEn: 'Neck, Shoulder & Back Massage', bedKinds: ['bed', 'chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
+  { id: 'herbal', name: 'นวดประคบสมุนไพร', short: 'ประคบ', nameEn: 'Herbal Compress Massage', bedKinds: ['bed'], variants: [{ duration: 90, price: B(800) }] },
 ]
 
 export const channels: Channel[] = [
@@ -95,6 +95,15 @@ const seed: Order[] = [
   order(14, 'klook', 'booked', [guest('Lucas', item('oil', 90, h(15), 's6', 'C1')), guest('Emma', item('oil', 90, h(15), 's7', 'C2'))], [], { date: TOMORROW, agencyRef: 'KL-90233' }),
   order(15, 'line', 'booked', [guest('คุณบี', item('foot', 60, h(18), null, null))], [], { date: TOMORROW }),
 ]
+// ค่ามือต่อรายการ (สตางค์) ตามบริการ × ระยะเวลา — เท่ากันทุกคน (architecture 5.6 commission_rules scope 'all')
+export const commissionRates: Record<string, number> = {
+  'thai:60': B(120), 'thai:90': B(180), 'thai:120': B(240),
+  'oil:60': B(180), 'oil:90': B(270), 'oil:120': B(360),
+  'foot:30': B(70), 'foot:60': B(140),
+  'neck:30': B(70), 'neck:60': B(140),
+  'herbal:90': B(240),
+}
+
 export const ageRanges = ['ต่ำกว่า 20', '20–29', '30–39', '40–49', '50 ขึ้นไป']
 export const nationalities = ['ไทย', 'จีน', 'ญี่ปุ่น', 'เกาหลี', 'อินเดีย', 'รัสเซีย', 'อเมริกัน', 'อังกฤษ', 'เยอรมัน', 'ฝรั่งเศส', 'อื่น ๆ']
 export const occupations = ['พนักงานบริษัท', 'ธุรกิจส่วนตัว', 'ข้าราชการ', 'นักเรียน/นักศึกษา', 'เกษียณ', 'อื่น ๆ']
@@ -117,9 +126,24 @@ export const customers: Customer[] = [
 
 // ผูกลูกค้าในออเดอร์ตัวอย่างกับฐานลูกค้า (ด้วยชื่อ)
 const byName = new Map(customers.map((c) => [c.nickname, c.id]))
-export const orders = seed.map((o) => ({
+// ออเดอร์ย้อนหลัง 9 วัน (เสร็จแล้ว จ่ายเงินสด) ให้หน้าค่ามือมีข้อมูล — ไม่ผูกลูกค้า
+const pattern: [string, number][] = [['thai', 60], ['thai', 90], ['oil', 60], ['thai', 120], ['foot', 60], ['neck', 60], ['oil', 90], ['herbal', 90]]
+const past: Order[] = []
+for (let k = 1; k <= 9; k++)
+  ['s1', 's2', 's3', 's4', 's5', 's6'].forEach((sid, j) => {
+    const n = (k + j) % 4
+    for (let t = 0; t < n; t++) {
+      const [svc, dur] = pattern[(k * 7 + j * 3 + t) % pattern.length]
+      const start = h(10) + t * 150 + (j % 3) * 15
+      const it = item(svc, dur, start, sid, null, (k + j + t) % 5 === 0)
+      past.push(order(100 + past.length, 'walkin', 'completed', [guest('Walk-in', it)], [paid('cash', it.price, start + dur + 5)], { date: addDays(TODAY, -k) }))
+    }
+  })
+const allSeed = [...seed, ...past]
+
+export const orders = allSeed.map((o) => ({
   ...o,
-  orderNo: orderNoFor(o.date, seed.filter((x) => x.date === o.date).indexOf(o) + 1),
+  orderNo: orderNoFor(o.date, allSeed.filter((x) => x.date === o.date).indexOf(o) + 1),
   guests: o.guests.map((g) => (byName.has(g.name) ? { ...g, customerId: byName.get(g.name) } : g)),
 }))
 

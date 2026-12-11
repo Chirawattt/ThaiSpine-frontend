@@ -12,7 +12,7 @@ export function DateNav({ date, onChange }: { date: string; onChange: (date: str
   const rel = date === today ? 'วันนี้' : date === addDays(today, 1) ? 'พรุ่งนี้' : date === addDays(today, -1) ? 'เมื่อวาน' : null
 
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="เลือกวันที่ของตารางคิว">
+    <div className="flex items-center gap-1" role="group" aria-label="เลือกวันที่">
       <Button variant="ghost" size="icon" aria-label="วันก่อนหน้า" title="วันก่อนหน้า" onClick={() => onChange(addDays(date, -1))}>
         <ChevronLeft />
       </Button>

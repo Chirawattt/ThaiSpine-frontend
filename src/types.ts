@@ -29,6 +29,7 @@ export interface Service {
   id: string
   name: string
   short: string
+  nameEn: string
   variants: ServiceVariant[]
   bedKinds: ResourceKind[]
 }
@@ -158,4 +159,18 @@ export interface CustomerPackage {
   boughtAt: string
   /** YYYY-MM-DD */
   expiresAt: string
+}
+
+/** รอบเคลียร์ค่ามือ — keys = "staffId|YYYY-MM-DD" ของวันที่ถูกเคลียร์ (ล็อกแล้วไม่คิดซ้ำ) */
+export interface WageClear {
+  id: string
+  /** null = เคลียร์ทุกคน */
+  staffId: string | null
+  /** เคลียร์ถึงวันที่ YYYY-MM-DD */
+  until: string
+  total: number
+  /** วันและเวลาที่กดเคลียร์ */
+  date: string
+  at: number
+  keys: string[]
 }

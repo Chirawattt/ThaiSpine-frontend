@@ -5,6 +5,7 @@ import { Layout } from './app/Layout'
 import { Placeholder } from './app/Placeholder'
 import { AttendancePage } from './features/attendance/AttendancePage'
 import { BoardPage } from './features/board/BoardPage'
+import { WagesPage } from './features/wages/WagesPage'
 import { CashierPage } from './features/cashier/CashierPage'
 import { CustomerDetailPage } from './features/customers/CustomerDetailPage'
 import { CustomersPage } from './features/customers/CustomersPage'
@@ -22,7 +23,7 @@ const router = createBrowserRouter([
       { path: '/customers', element: <CustomersPage /> },
       { path: '/customers/:id', element: <CustomerDetailPage /> },
       { path: '/cashier', element: <CashierPage /> },
-      { path: '/wages', element: <Placeholder title="ค่ามือ" plan={['ค่ามือค้างจ่ายรายคน', 'ประวัติรายวัน ประกันมือ รีเควส', 'เคลียร์ค่ามือเป็นรอบ พิมพ์ใบค่ามือ']} /> },
+      { path: '/wages', element: <WagesPage /> },
       { path: '/reports', element: <Placeholder title="รายงาน" plan={['รายรับตามวันใช้บริการ', 'เงินเข้าตามเวลาชำระ แยกช่องทาง', 'Export workbook']} /> },
       { path: '/settings', element: <Placeholder title="ตั้งค่า" plan={['ข้อมูลร้าน เวลาเปิดปิด', 'ห้อง/เตียง บริการ หมอนวด', 'ช่องทางจอง/รับเงิน ผู้ใช้และสิทธิ์']} /> },
     ],

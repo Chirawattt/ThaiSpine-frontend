@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { samePhone } from '../lib/customer'
-import type { CashEntry, Customer, Item, Order, Payment, Shift, Staff } from '../types'
+import type { CashEntry, Customer, Item, Order, Payment, Shift, Staff, WageClear } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
@@ -29,6 +29,9 @@ interface Store {
   /** นำเงินเข้า/ออกลิ้นชัก — amount เป็นจำนวนบวกเสมอ */
   addCash: (kind: 'in' | 'out', c: NewCash) => void
   closeShift: (counted: number, note: string) => void
+  /** รอบเคลียร์ค่ามือ ใหม่สุดอยู่ท้าย */
+  wageClears: WageClear[]
+  clearWages: (c: Pick<WageClear, 'staffId' | 'until' | 'total' | 'keys'>) => void
   shiftPrompt: (() => void) | null
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
   updateOrder: (id: string, patch: Partial<Order>) => void
@@ -54,6 +57,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [shift, setShift] = useState<Shift | null>(null)
   const [shifts, setShifts] = useState(mock.pastShifts)
   const [cashCategories, setCashCategories] = useState({ in: ['นำเงินเข้า'], out: ['นำเงินออก', 'ซื้อของเข้าร้าน', 'ค่าไฟ'] })
+  const [wageClears, setWageClears] = useState<WageClear[]>([])
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const store: Store = {
@@ -91,6 +95,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setShifts((all) => [...all, closed])
       setShift(null)
     },
+    wageClears,
+    clearWages: (c) => setWageClears((all) => [...all, { ...c, id: `w${Date.now()}`, date: todayISO(), at: nowMinutes() }]),
     shiftPrompt,
     addOrder: (o) =>
       setOrders((all) => {
