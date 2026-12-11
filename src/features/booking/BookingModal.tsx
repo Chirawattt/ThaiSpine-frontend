@@ -7,7 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { samePhone } from '@/lib/customer'
-import type { Addon, Customer, ItemAddon } from '@/types'
+import type { Customer } from '@/types'
+import { addonsFor, toItemAddons, type AddonSelection } from '../../lib/addon'
+import { AddonPicker } from './AddonPicker'
 import { Modal } from '../../components/Modal'
 import { baht, DAY_END, DAY_START, hhmm } from '../../lib/format'
 import { beds, channels } from '../../mock/data'
@@ -30,7 +32,7 @@ interface GuestDraft {
   bedId: string | null
   isRequest: boolean
   /** addonId → optionId ที่เลือก (หนึ่งตัวเลือกต่อบริการเสริม) */
-  addons: Record<string, string>
+  addons: AddonSelection
   customerId?: string
 }
 
@@ -70,16 +72,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
       }),
     )
 
-  // บริการเสริมที่ขายพ่วงกับกลุ่มของบริการนี้ได้ (เปิดใช้งานเท่านั้น)
-  const addonsFor = (serviceId: string) => {
-    const gid = services.find((s) => s.id === serviceId)?.groupId
-    return addons.filter((a) => a.active && gid && a.groupIds.includes(gid))
-  }
-  const picked = (g: GuestDraft): ItemAddon[] =>
-    addonsFor(g.serviceId).flatMap((a: Addon) => {
-      const o = a.options.find((x) => x.id === g.addons[a.id])
-      return o ? [{ id: `ia${a.id}${o.id}`, addonId: a.id, name: o.name === a.name ? a.name : `${a.name} ${o.name}`, price: o.price, commission: o.commission }] : []
-    })
+  const picked = (g: GuestDraft) => toItemAddons(addonsFor(addons, services, g.serviceId), g.addons)
   const total = guests.reduce((s, g) => s + (services.find((x) => x.id === g.serviceId)?.variants.find((v) => v.duration === g.duration)?.price ?? 0) + picked(g).reduce((x, a) => x + a.price, 0), 0)
   const valid = guests.every((g) => g.serviceId && g.duration) && (channel.kind !== 'agency' || agencyRef.trim())
 
@@ -173,14 +166,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
                   </ToggleGroup>
                 )}
 
-                {svc && addonsFor(svc.id).map((a) => (
-                  <FieldSet key={a.id}>
-                    <FieldLegend variant="label">{a.name} (ไม่บังคับ)</FieldLegend>
-                    <ToggleGroup type="single" variant="chip" className="flex-wrap" aria-label={a.name} value={g.addons[a.id] ?? ''} onValueChange={(v) => update(gi, { addons: { ...g.addons, [a.id]: v } })}>
-                      {a.options.map((o) => <ToggleGroupItem key={o.id} value={o.id}>{o.name} +฿{baht(o.price)}</ToggleGroupItem>)}
-                    </ToggleGroup>
-                  </FieldSet>
-                ))}
+                {svc && <AddonPicker list={addonsFor(addons, services, svc.id)} value={g.addons} onChange={(v) => update(gi, { addons: v })} />}
 
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
                   <Field>

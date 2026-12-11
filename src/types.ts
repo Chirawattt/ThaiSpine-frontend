@@ -91,6 +91,7 @@ export interface Channel {
 export interface ItemAddon {
   id: string
   addonId: string
+  optionId: string
   name: string
   price: number
   /** ค่ามือที่บวกให้หมอเจ้าของรายการ */

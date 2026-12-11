@@ -1,9 +1,9 @@
 // state จำลองในหน่วยความจำ ให้ลองกดใช้งาน UI ได้ (รีเฟรชแล้วหาย) — shortcut: แทนด้วย TanStack Query + API เมื่อทำ backend
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
+import { canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { samePhone } from '../lib/customer'
-import type { AppSettings, CashEntry, Customer, Item, Addon, Order, Payment, Product, ProductGroup, Service, ServiceGroup, Shift, Shop, Staff, WageClear } from '../types'
+import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, Product, ProductGroup, Service, ServiceGroup, Shift, Shop, Staff, WageClear } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
@@ -72,6 +72,8 @@ interface Store {
   staffOnDate: (date: string) => Staff[]
   /** ย้ายเวลา/หมอ/เตียงของรายการ — คืนข้อความเหตุผลถ้าย้ายไม่ได้ */
   moveItem: (orderId: string, itemId: string, patch: MovePatch) => string | null
+  /** แก้บริการเสริมของรายการ — ทำได้ก่อนรับเงินก้อนแรก (canEditAddons) */
+  setItemAddons: (orderId: string, itemId: string, addons: ItemAddon[]) => string | null
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -275,6 +277,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           o.status !== 'no_show' &&
           o.guests.some((g) => g.items.some((i) => i.id !== ignoreItemId && i[kind] === id && i.start < end && start < i.start + i.duration)),
       ),
+    setItemAddons: (orderId, itemId, next) => {
+      const order = orders.find((o) => o.id === orderId)
+      if (!order?.guests.some((g) => g.items.some((i) => i.id === itemId))) return 'ไม่พบรายการนี้'
+      if (!canEditAddons(order)) return 'ออเดอร์นี้แก้บริการเสริมไม่ได้แล้ว'
+      setOrders((all) => all.map((o) => (o.id !== orderId ? o : { ...o, guests: o.guests.map((g) => ({ ...g, items: g.items.map((i) => (i.id === itemId ? { ...i, addons: next.length ? next : undefined } : i)) })) })))
+      return null
+    },
     moveItem: (orderId, itemId, patch) => {
       const order = orders.find((o) => o.id === orderId)
       const item = order?.guests.flatMap((g) => g.items).find((i) => i.id === itemId)

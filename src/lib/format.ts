@@ -45,6 +45,8 @@ export const addonsTotal = (i: Item) => (i.addons ?? []).reduce((s, a) => s + a.
 /** ราคาบริการ + บริการเสริมของรายการ */
 export const itemTotal = (i: Item) => i.price + addonsTotal(i)
 export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + itemTotal(i), 0) + productsTotal(o)
+/** แก้บริการเสริมได้ถึงก่อนรับเงินก้อนแรก (รวมตอนบริการเสร็จแล้วรอจ่าย) */
+export const canEditAddons = (o: Order) => ['booked', 'in_service', 'completed'].includes(o.status) && o.payments.length === 0
 /** ออเดอร์ขายสินค้าอย่างเดียว (ไม่มีลูกค้า/คิว) */
 export const isSaleOnly = (o: Order) => o.guests.length === 0
 export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount, 0) - o.tip

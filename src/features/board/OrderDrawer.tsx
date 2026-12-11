@@ -1,17 +1,20 @@
 import { MoveRight, Star } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { baht, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
+import { baht, canEditAddons, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '../../lib/labels'
 import { beds, cancelReasons, channels } from '../../mock/data'
 import { useStore } from '../../mock/store'
 import type { Item } from '../../types'
+import { addonsFor, toItemAddons } from '../../lib/addon'
+import { AddonPicker } from '../booking/AddonPicker'
 
 export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onClose: () => void; onPay: (id: string) => void }) {
-  const { orders, staff, services, updateOrder } = useStore()
+  const { orders, staff, services, addons, updateOrder, setItemAddons } = useStore()
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const order = orders.find((o) => o.id === orderId)
@@ -62,6 +65,21 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
                       {hhmm(i.start)}–{hhmm(i.start + i.duration)}, หมอ {staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ'}
                       {i.isRequest && <Star size={12} className="fill-honey-500 text-honey-500" aria-label="ลูกค้าขอ" />}, เตียง {beds.find((b) => b.id === i.bedId)?.name ?? 'ยังไม่ระบุ'}
                     </div>
+                    {canEditAddons(order) && (() => {
+                      const list = addonsFor(addons, services, i.serviceId)
+                      if (!list.length) return null
+                      const have = i.addons ?? []
+                      const value = Object.fromEntries(have.filter((a) => list.some((x) => x.id === a.addonId)).map((a) => [a.addonId, a.optionId]))
+                      return (
+                        <div className="mt-3 space-y-2 rounded-lg bg-wood-50 p-3">
+                          <AddonPicker list={list} value={value} onChange={(sel) => {
+                            // บริการเสริมที่ถูกปิด/เอาออกจากกลุ่มภายหลัง แต่เคยเลือกไว้ → คงไว้
+                            const err = setItemAddons(order.id, i.id, [...have.filter((a) => !list.some((x) => x.id === a.addonId)), ...toItemAddons(list, sel)])
+                            if (err) toast.error(err)
+                          }} />
+                        </div>
+                      )
+                    })()}
                     {order.status === 'booked' && <MoveForm orderId={order.id} date={order.date} item={i} />}
                   </div>
                 )
