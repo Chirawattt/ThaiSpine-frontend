@@ -1,17 +1,15 @@
-import { Banknote, CalendarDays, MoreHorizontal, Pencil, Percent, Plus, Power, Trash2 } from 'lucide-react'
+import { Banknote, MoreHorizontal, Pencil, Percent, Plus, Power, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { th } from 'react-day-picker/locale'
 import { toast } from 'sonner'
+import { DateRangeField } from '@/components/DateRangeField'
 import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { baht, parseISO, thaiDateShort, toISODate, toSatang, todayISO } from '@/lib/format'
+import { baht, thaiDateShort, toSatang, todayISO } from '@/lib/format'
 import { useStore } from '@/mock/store'
 import type { Promotion } from '@/types'
 import { ConfirmDelete } from '../services/ConfirmDelete'
@@ -134,26 +132,7 @@ function PromotionDialog({ promo, onClose }: { promo?: Promotion; onClose: () =>
         </Field>
         <Field>
           <FieldLabel>วันที่ใช้โปรโมชั่นได้</FieldLabel>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="outline" className="justify-start font-normal" aria-label={`ช่วงวันที่ ${thaiDateShort(from)} ถึง ${thaiDateShort(to)} — เปลี่ยน`}>
-                <CalendarDays className="text-wood-600" aria-hidden />
-                {thaiDateShort(from)} – {thaiDateShort(to)}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="range"
-                locale={th}
-                numberOfMonths={2}
-                className="[--cell-size:--spacing(10)]"
-                formatters={{ formatCaption: (m) => m.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) }}
-                defaultMonth={parseISO(from)}
-                selected={{ from: parseISO(from), to: parseISO(to) }}
-                onSelect={(r) => { if (r?.from) { setFrom(toISODate(r.from)); setTo(toISODate(r.to ?? r.from)) } }}
-              />
-            </PopoverContent>
-          </Popover>
+          <DateRangeField from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} />
         </Field>
         <label className="flex items-center justify-between gap-4 rounded-lg border border-wood-100 p-3">
           <span>

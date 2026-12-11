@@ -241,6 +241,49 @@ export interface Customer {
  * cash = แทนเงินสด (สตางค์), times = จำนวนครั้ง, hours = ชั่วโมงบริการ (นาที), percent = ส่วนลด % (total = เปอร์เซ็นต์, left = ครั้งที่ใช้ได้เหลือ)
  */
 export type PackageKind = 'cash' | 'times' | 'hours' | 'percent'
+/** ขอบเขตการใช้: ทุกอัน / เฉพาะที่เลือก / ใช้ไม่ได้เลย (none ใช้กับวอเชอร์เท่านั้น) */
+export interface Scope {
+  mode: 'all' | 'some' | 'none'
+  ids: string[]
+}
+
+/** แผนแพ็กเกจที่ร้านตั้งขาย — value: cash = สตางค์, times = ครั้ง, hours = นาที, percent = % (uses = ใช้ส่วนลดได้กี่ครั้ง) */
+export interface PackagePlan {
+  id: string
+  name: string
+  kind: PackageKind
+  /** ราคาขาย (สตางค์) */
+  price: number
+  value: number
+  uses?: number
+  validityDays: number
+  services: Scope
+  active: boolean
+}
+
+/** แคมเปญวอเชอร์: sale = ขายโค้ดให้ลูกค้า, giveaway = แจกฟรี (value: cash = สตางค์, times = ครั้ง, percent = %) */
+export type VoucherKind = Exclude<PackageKind, 'hours'>
+export interface VoucherCampaign {
+  id: string
+  name: string
+  purpose: 'sale' | 'giveaway'
+  kind: VoucherKind
+  value: number
+  /** คำนำหน้าโค้ด 1–5 ตัว (A–Z, 0–9) */
+  prefix: string
+  services: Scope
+  products: Scope
+  active: boolean
+  /** เฉพาะ sale */
+  price: number
+  codesPerSale: number
+  validityDays: number
+  /** เฉพาะ giveaway: ช่วงวันที่ใช้ได้ + จำนวนสิทธิ์ที่แจก */
+  from: string
+  to: string
+  quota: number
+}
+
 export interface CustomerPackage {
   id: string
   customerId: string

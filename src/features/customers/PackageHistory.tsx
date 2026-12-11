@@ -1,17 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import { ColumnMenu, DataTable, FilterSelect } from '@/components/DataTable'
 import { baht, thaiDateShort } from '@/lib/format'
+import { hoursText, kindLabel } from '@/lib/package'
 import { ALL, useDataTable, type Column } from '@/lib/table'
-import type { CustomerPackage, PackageKind } from '@/types'
+import type { CustomerPackage } from '@/types'
 
 type Status = 'active' | 'used_up' | 'expired'
-const kindLabel: Record<PackageKind, string> = { cash: 'แทนเงินสด', times: 'จำนวนครั้ง', hours: 'ชั่วโมงบริการ', percent: 'ส่วนลด (%)' }
 const statusLabel: Record<Status, string> = { active: 'ใช้งานอยู่', used_up: 'ใช้หมดแล้ว', expired: 'หมดอายุ' }
 const statusDot: Record<Status, string> = { active: 'bg-leaf-600', used_up: 'bg-zinc-400', expired: 'bg-danger' }
 const statusOrder = Object.keys(statusLabel)
 
-const hours = (min: number) => `${Math.floor(min / 60)} ชม.${min % 60 ? ` ${min % 60} นาที` : ''}`
-const qty = (p: CustomerPackage, n: number) => (p.kind === 'cash' ? `฿${baht(n)}` : p.kind === 'hours' ? hours(n) : `${n} ครั้ง`)
+const qty = (p: CustomerPackage, n: number) => (p.kind === 'cash' ? `฿${baht(n)}` : p.kind === 'hours' ? hoursText(n) : `${n} ครั้ง`)
 // ส่วนลด %: "จำนวน" คือเปอร์เซ็นต์ที่ลด ส่วน "คงเหลือ" คือจำนวนครั้งที่ยังใช้สิทธิ์ได้
 const total = (p: CustomerPackage) => (p.kind === 'percent' ? `${p.total}%` : qty(p, p.total))
 // ใช้หมดก่อนหมดอายุ: แพ็กเกจที่ใช้ครบแล้วไม่ถือว่าหมดอายุ

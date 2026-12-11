@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -202,6 +202,17 @@ export const customerPackages: CustomerPackage[] = [
   { id: 'p5', customerId: 'c3', name: 'นวดน้ำมัน 10 ชั่วโมง', kind: 'hours', total: 600, left: 240, boughtAt: addDays(TODAY, -20), expiresAt: addDays(TODAY, 160) },
   { id: 'p6', customerId: 'c3', name: 'ส่วนลดสมาชิก 10%', kind: 'percent', total: 10, left: 3, boughtAt: addDays(TODAY, -15), expiresAt: addDays(TODAY, 75) },
   { id: 'p4', customerId: 'c1', name: 'นวดน้ำมัน 5 ครั้ง', kind: 'times', total: 5, left: 2, boughtAt: addDays(TODAY, -80), expiresAt: addDays(TODAY, -10) },
+]
+
+export const packagePlans: PackagePlan[] = [
+  { id: 'pk1', name: 'นวดไทย 10 ครั้ง', kind: 'times', price: B(3000), value: 10, validityDays: 180, services: { mode: 'some', ids: ['thai'] }, active: true },
+  { id: 'pk2', name: 'บัตรเติมเงิน 3,000 แถม 500', kind: 'cash', price: B(3000), value: B(3500), validityDays: 365, services: { mode: 'all', ids: [] }, active: true },
+  { id: 'pk3', name: 'นวดน้ำมัน 10 ชั่วโมง', kind: 'hours', price: B(5500), value: 600, validityDays: 180, services: { mode: 'all', ids: [] }, active: false },
+]
+
+export const voucherCampaigns: VoucherCampaign[] = [
+  { id: 'vc1', name: 'บัตรของขวัญ 500', purpose: 'sale', kind: 'cash', value: B(500), prefix: 'GIFT', services: { mode: 'all', ids: [] }, products: { mode: 'none', ids: [] }, active: true, price: B(500), codesPerSale: 1, validityDays: 90, from: '', to: '', quota: 0 },
+  { id: 'vc2', name: 'คูปองต้อนรับ ลด 10%', purpose: 'giveaway', kind: 'percent', value: 10, prefix: 'WEL', services: { mode: 'all', ids: [] }, products: { mode: 'all', ids: [] }, active: true, price: 0, codesPerSale: 0, validityDays: 0, from: TODAY, to: addDays(TODAY, 60), quota: 100 },
 ]
 
 export const defaultSettings: AppSettings = { paymentTime: 'actual', boardView: 'staff', requireGender: false }

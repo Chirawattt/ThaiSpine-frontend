@@ -4,8 +4,10 @@ import { canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTotal, todayI
 import { drawerCash } from '../lib/cashier'
 import { promoAmount, promoLive } from '../lib/promotion'
 import { samePhone } from '../lib/customer'
-import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, WageClear } from '../types'
+import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, VoucherCampaign, WageClear } from '../types'
 import * as mock from './data'
+
+const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
 export type NewCustomer = Omit<Customer, 'id' | 'memberCode' | 'createdAt'>
@@ -49,6 +51,12 @@ interface Store {
   deleteGroup: (id: string) => string | null
   moveGroup: (id: string, dir: -1 | 1) => void
   promotions: Promotion[]
+  packagePlans: PackagePlan[]
+  savePackagePlan: (p: PackagePlan) => void
+  deletePackagePlan: (id: string) => void
+  voucherCampaigns: VoucherCampaign[]
+  saveVoucherCampaign: (v: VoucherCampaign) => void
+  deleteVoucherCampaign: (id: string) => void
   savePromotion: (p: Promotion) => void
   deletePromotion: (id: string) => void
   addons: Addon[]
@@ -97,6 +105,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [serviceGroups, setGroups] = useState(mock.serviceGroups)
   const [addons, setAddons] = useState(mock.addons)
   const [promotions, setPromotions] = useState(mock.promotions)
+  const [packagePlans, setPlans] = useState(mock.packagePlans)
+  const [voucherCampaigns, setCampaigns] = useState(mock.voucherCampaigns)
   const [productGroups, setProductGroups] = useState(mock.productGroups)
   const [products, setProducts] = useState(mock.products)
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
@@ -178,6 +188,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAddons((all) => all.map((a) => ({ ...a, groupIds: a.groupIds.filter((g) => g !== id) })))
       return null
     },
+    packagePlans,
+    savePackagePlan: (p) => setPlans((all) => upsert(all, p)),
+    deletePackagePlan: (id) => setPlans((all) => all.filter((x) => x.id !== id)),
+    voucherCampaigns,
+    saveVoucherCampaign: (v) => setCampaigns((all) => upsert(all, v)),
+    deleteVoucherCampaign: (id) => setCampaigns((all) => all.filter((x) => x.id !== id)),
     promotions,
     savePromotion: (p) => setPromotions((all) => (all.some((x) => x.id === p.id) ? all.map((x) => (x.id === p.id ? p : x)) : [...all, p])),
     // ออเดอร์เก่าเก็บชื่อ/ยอดส่วนลดไว้เอง ลบโปรไม่กระทบ
