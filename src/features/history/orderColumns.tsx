@@ -16,7 +16,7 @@ export function toRow(o: Order, staff: Staff[], services: Service[]) {
     when: `${thaiDateShort(o.date)} ${hhmm(start)}`,
     names: o.guests.map((g) => g.name).join(', '),
     phone: o.phone ?? '',
-    services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`)].join(', '),
+    services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...uniq(items.flatMap((i) => (i.addons ?? []).map((a) => `+${a.name}`))), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`)].join(', '),
     therapists: uniq(items.map((i) => staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ')).join(', '),
     channel: items.length ? channels.find((c) => c.id === o.channelId)!.name + (o.agencyRef ? ` ${o.agencyRef}` : '') : '',
     methods: uniq(o.payments.map((p) => methodLabel[p.method])).join(', '),

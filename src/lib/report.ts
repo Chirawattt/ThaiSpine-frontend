@@ -1,6 +1,6 @@
 import { channels, customerPackages } from '../mock/data'
 import { genderLabel } from './customer'
-import { addDays, isSaleOnly, orderItems, productsTotal } from './format'
+import { addDays, addonsTotal, isSaleOnly, itemTotal, orderItems, productsTotal } from './format'
 import { wageDays } from './wage'
 import type { Customer, Item, Order, PayMethod, Service, Shift, Staff } from '../types'
 
@@ -56,6 +56,7 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
   const rows: ItemRow[] = live.flatMap((o) => o.guests.flatMap((g) => g.items.map((item) => ({ order: o, item, guest: g.name, customerId: g.customerId }))))
 
   const serviceRevenue = rows.reduce((s, r) => s + r.item.price, 0)
+  const addonRevenue = rows.reduce((s, r) => s + addonsTotal(r.item), 0)
   const productRevenue = liveAll.reduce((s, o) => s + productsTotal(o), 0)
   const tips = live.reduce((s, o) => s + o.tip, 0)
   const entries = shifts.filter((s) => s.date >= from && s.date <= to).flatMap((s) => s.entries)
@@ -84,7 +85,7 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
 
   const perDay = daysIn(from, to).map((date) => {
     const os = live.filter((o) => o.date === date)
-    return { date, revenue: os.reduce((s, o) => s + orderItems(o).reduce((x, i) => x + i.price, 0), 0) + liveAll.filter((o) => o.date === date).reduce((s, o) => s + productsTotal(o), 0), bills: os.length }
+    return { date, revenue: os.reduce((s, o) => s + orderItems(o).reduce((x, i) => x + itemTotal(i), 0), 0) + liveAll.filter((o) => o.date === date).reduce((s, o) => s + productsTotal(o), 0), bills: os.length }
   })
   const weekdays = [0, 1, 2, 3, 4, 5, 6].map((w) => {
     const ds = perDay.filter((d) => weekday(d.date) === w)
@@ -96,10 +97,11 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
 
   return {
     serviceRevenue,
+    addonRevenue,
     productRevenue,
     tips,
     cashIn,
-    revenue: serviceRevenue + productRevenue + tips + cashIn,
+    revenue: serviceRevenue + addonRevenue + productRevenue + tips + cashIn,
     bills: live.length,
     pax: guestsTotal,
     byMethod,
@@ -107,7 +109,7 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
     commissionCost,
     cashOut,
     services: tally(rows, (r) => r.item.serviceId, (k) => services.find((s) => s.id === k)?.name ?? k, (r) => r.item.price),
-    channels: tally(live, (o) => o.channelId, (k) => channels.find((c) => c.id === k)?.name ?? k, (o) => orderItems(o).reduce((s, i) => s + i.price, 0)),
+    channels: tally(live, (o) => o.channelId, (k) => channels.find((c) => c.id === k)?.name ?? k, (o) => orderItems(o).reduce((s, i) => s + itemTotal(i), 0)),
     hours: Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => rows.filter((r) => Math.floor(r.item.start / 60) === FIRST_HOUR + i).length),
     perDay,
     weekdays,

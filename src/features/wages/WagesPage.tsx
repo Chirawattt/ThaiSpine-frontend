@@ -142,6 +142,7 @@ export function WagesPage() {
                             <span>
                               <span className="mr-2 text-ink/50">{hhmm(i.start)}</span>
                               {itemName(i, services)}
+                              {i.addons?.map((a) => <span key={a.id} className="ml-1 text-ink/60">+ {a.name}</span>)}
                               {i.isRequest && <span className="ml-2 rounded-full bg-honey-100 px-1.5 text-xs text-honey-500">รีเควส</span>}
                             </span>
                             <span className="tabular-nums">{baht(rateOf(i, services))}</span>

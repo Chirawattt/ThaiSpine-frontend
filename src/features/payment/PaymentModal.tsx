@@ -43,9 +43,14 @@ export function PaymentModal({ orderId, sale, onClose }: { orderId?: string; sal
           <ul className="space-y-1.5 text-sm">
             {order.guests.flatMap((g) =>
               g.items.map((i) => (
-                <li key={i.id} className="flex justify-between">
-                  <span>{g.name}: {services.find((s) => s.id === i.serviceId)!.name} {i.duration} นาที</span>
-                  <span>฿{baht(i.price)}</span>
+                <li key={i.id}>
+                  <div className="flex justify-between">
+                    <span>{g.name}: {services.find((s) => s.id === i.serviceId)!.name} {i.duration} นาที</span>
+                    <span>฿{baht(i.price)}</span>
+                  </div>
+                  {i.addons?.map((a) => (
+                    <div key={a.id} className="flex justify-between pl-4 text-ink/70"><span>+ {a.name}</span><span>฿{baht(a.price)}</span></div>
+                  ))}
                 </li>
               )),
             )}

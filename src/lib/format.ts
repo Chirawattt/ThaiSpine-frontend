@@ -1,4 +1,4 @@
-import type { Order, PaymentStatus } from '../types'
+import type { Item, Order, PaymentStatus } from '../types'
 
 // ช่วงเวลาที่ตารางคิวแสดง / รับจองได้
 export const DAY_START = 10 * 60
@@ -41,7 +41,10 @@ export const nowMinutes = () => {
 
 export const orderItems = (o: Order) => o.guests.flatMap((g) => g.items)
 export const productsTotal = (o: Order) => (o.products ?? []).reduce((s, l) => s + l.qty * l.price, 0)
-export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + i.price, 0) + productsTotal(o)
+export const addonsTotal = (i: Item) => (i.addons ?? []).reduce((s, a) => s + a.price, 0)
+/** ราคาบริการ + บริการเสริมของรายการ */
+export const itemTotal = (i: Item) => i.price + addonsTotal(i)
+export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + itemTotal(i), 0) + productsTotal(o)
 /** ออเดอร์ขายสินค้าอย่างเดียว (ไม่มีลูกค้า/คิว) */
 export const isSaleOnly = (o: Order) => o.guests.length === 0
 export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount, 0) - o.tip

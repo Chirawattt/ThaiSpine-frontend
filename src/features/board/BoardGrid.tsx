@@ -172,7 +172,8 @@ function BoardCard({ card, readOnly, onOpen }: { card: Card; readOnly: boolean; 
   const w = (item.duration / SLOT) * SLOT_W - 4
   const start = item.start + Math.round((transform?.x ?? 0) / STEP_W) * STEP_MIN
   const time = `${hhmm(start)} - ${hhmm(start + item.duration)}`
-  const full = `${guest.name}${item.isRequest ? ' (ลูกค้าขอหมอ)' : ''}, ${time} ${item.duration} นาที, ${svc.name}, ${paymentLabel[pay]}${movable ? ', ลากเพื่อย้ายได้' : ''}`
+  const addonText = item.addons?.length ? ` + ${item.addons.map((a) => a.name).join(', ')}` : ''
+  const full = `${guest.name}${item.isRequest ? ' (ลูกค้าขอหมอ)' : ''}, ${time} ${item.duration} นาที, ${svc.name}${addonText}, ${paymentLabel[pay]}${movable ? ', ลากเพื่อย้ายได้' : ''}`
 
   return (
     <button
@@ -203,7 +204,7 @@ function BoardCard({ card, readOnly, onOpen }: { card: Card; readOnly: boolean; 
       </span>
       <span className="flex min-w-0 items-center gap-1 text-ink/65">
         <HandHeart size={13} className="shrink-0 opacity-80" aria-hidden />
-        <span className="truncate">{svc.name}</span>
+        <span className="truncate">{svc.name}{addonText}</span>
       </span>
     </button>
   )

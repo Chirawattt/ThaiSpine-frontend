@@ -2,7 +2,7 @@ import { CircleDollarSign, Download, ThumbsUp } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { addDays, baht, hhmm, paymentStatus, thaiDateShort, todayISO } from '@/lib/format'
+import { addDays, baht, hhmm, itemTotal, paymentStatus, thaiDateShort, todayISO } from '@/lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '@/lib/labels'
 import { buildReport, FIRST_HOUR, type ItemRow } from '@/lib/report'
 import { downloadCsv, useDataTable, type Column } from '@/lib/table'
@@ -33,7 +33,7 @@ const csvColumns: Column<CsvRow>[] = [
   { key: 'phone', label: 'เบอร์โทร', sort: (r) => r.order.phone ?? '', csv: (r) => r.order.phone ?? '', cell: () => null },
   { key: 'service', label: 'รายการ', sort: (r) => r.item.serviceId, csv: (r) => r.name, cell: () => null },
   { key: 'minutes', label: 'เวลาบริการ (นาที)', sort: (r) => r.item.duration, csv: (r) => r.item.duration, cell: () => null },
-  { key: 'price', label: 'ราคา (บาท)', sort: (r) => r.item.price, csv: (r) => r.item.price / 100, cell: () => null },
+  { key: 'price', label: 'ราคา (บาท)', sort: (r) => itemTotal(r.item), csv: (r) => itemTotal(r.item) / 100, cell: () => null },
   { key: 'staff', label: 'หมอนวด', sort: (r) => r.staff, csv: (r) => r.staff, cell: () => null },
   { key: 'commission', label: 'ค่ามือ (บาท)', sort: (r) => r.commission, csv: (r) => r.commission / 100, cell: () => null },
   { key: 'request', label: 'รีเควส', sort: (r) => Number(r.item.isRequest), csv: (r) => (r.item.isRequest ? 'ใช่' : ''), cell: () => null },
@@ -87,6 +87,7 @@ export function ReportsPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           <Card head="รายรับทั้งหมด" value={money(r.revenue)} sub="ตามวันที่ใช้บริการ ไม่รวมยกเลิก/ไม่มา" tone="bg-leaf-600">
             <Line label="รายรับจากการใช้บริการ" value={money(r.serviceRevenue)} />
+            <Line label="รายรับบริการเสริม" value={money(r.addonRevenue)} />
             <Line label="ยอดขายสินค้า" value={money(r.productRevenue)} />
             <Line label="รายรับแคชเชียร์ (นำเงินเข้า)" value={money(r.cashIn)} />
             <Line label="ทิป" value={money(r.tips)} />

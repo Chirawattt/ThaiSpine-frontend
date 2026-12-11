@@ -87,6 +87,16 @@ export interface Channel {
   kind: 'walkin' | 'booking' | 'agency'
 }
 
+/** บริการเสริมที่ลูกค้าเลือกกับรายการนี้ — เก็บชื่อ/ราคา/ค่ามือ ณ ตอนจอง (แก้หรือลบในตั้งค่าทีหลังไม่กระทบออเดอร์เก่า) */
+export interface ItemAddon {
+  id: string
+  addonId: string
+  name: string
+  price: number
+  /** ค่ามือที่บวกให้หมอเจ้าของรายการ */
+  commission: number
+}
+
 export interface Item {
   id: string
   serviceId: string
@@ -96,6 +106,7 @@ export interface Item {
   staffId: string | null
   bedId: string | null
   isRequest: boolean
+  addons?: ItemAddon[]
 }
 
 export interface Guest {

@@ -1,4 +1,5 @@
 import type { Customer, Order } from '../types'
+import { itemTotal } from './format'
 
 const digits = (p?: string) => (p ?? '').replace(/\D/g, '')
 export const samePhone = (a?: string, b?: string) => !!digits(a) && digits(a) === digits(b)
@@ -15,7 +16,7 @@ export function customerStats(c: Customer, orders: Order[], today: string) {
     .filter((v) => v.items.length > 0)
     .sort((a, b) => b.o.date.localeCompare(a.o.date) || Math.min(...b.items.map((i) => i.start)) - Math.min(...a.items.map((i) => i.start)))
   const items = visits.flatMap((v) => v.items)
-  const spent = items.reduce((s, i) => s + i.price, 0)
+  const spent = items.reduce((s, i) => s + itemTotal(i), 0)
   const top = (key: 'staffId' | 'serviceId') =>
     [...items.reduce((m, i) => (i[key] ? m.set(i[key]!, (m.get(i[key]!) ?? 0) + 1) : m), new Map<string, number>())]
       .sort((a, b) => b[1] - a[1])

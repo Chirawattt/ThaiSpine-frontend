@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { samePhone } from '@/lib/customer'
-import type { Customer } from '@/types'
+import type { Addon, Customer, ItemAddon } from '@/types'
 import { Modal } from '../../components/Modal'
 import { baht, DAY_END, DAY_START, hhmm } from '../../lib/format'
 import { beds, channels } from '../../mock/data'
@@ -29,6 +29,8 @@ interface GuestDraft {
   staffId: string | null
   bedId: string | null
   isRequest: boolean
+  /** addonId → optionId ที่เลือก (หนึ่งตัวเลือกต่อบริการเสริม) */
+  addons: Record<string, string>
   customerId?: string
 }
 
@@ -37,14 +39,14 @@ const NONE = 'none'
 const slots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => DAY_START + i * 15)
 
 export function BookingModal({ init, onClose }: { init: BookingInit; onClose: () => void }) {
-  const { staffOnDate, isFree, addOrder, customers, services, serviceGroups } = useStore()
+  const { staffOnDate, isFree, addOrder, customers, services, serviceGroups, addons } = useStore()
   const [channelId, setChannelId] = useState('walkin')
   const [agencyRef, setAgencyRef] = useState('')
   const [phone, setPhone] = useState(init.customer?.phone ?? '')
   const [note, setNote] = useState('')
   const [start, setStart] = useState(Math.max(DAY_START, init.start))
   const [guests, setGuests] = useState<GuestDraft[]>([
-    { name: init.customer?.nickname ?? '', serviceId: '', duration: 0, staffId: init.staffId ?? null, bedId: init.bedId ?? null, isRequest: !!init.staffId, customerId: init.customer?.id },
+    { name: init.customer?.nickname ?? '', serviceId: '', duration: 0, staffId: init.staffId ?? null, bedId: init.bedId ?? null, isRequest: !!init.staffId, addons: {}, customerId: init.customer?.id },
   ])
 
   const channel = channels.find((c) => c.id === channelId)!
@@ -68,7 +70,17 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
       }),
     )
 
-  const total = guests.reduce((s, g) => s + (services.find((x) => x.id === g.serviceId)?.variants.find((v) => v.duration === g.duration)?.price ?? 0), 0)
+  // บริการเสริมที่ขายพ่วงกับกลุ่มของบริการนี้ได้ (เปิดใช้งานเท่านั้น)
+  const addonsFor = (serviceId: string) => {
+    const gid = services.find((s) => s.id === serviceId)?.groupId
+    return addons.filter((a) => a.active && gid && a.groupIds.includes(gid))
+  }
+  const picked = (g: GuestDraft): ItemAddon[] =>
+    addonsFor(g.serviceId).flatMap((a: Addon) => {
+      const o = a.options.find((x) => x.id === g.addons[a.id])
+      return o ? [{ id: `ia${a.id}${o.id}`, addonId: a.id, name: o.name === a.name ? a.name : `${a.name} ${o.name}`, price: o.price, commission: o.commission }] : []
+    })
+  const total = guests.reduce((s, g) => s + (services.find((x) => x.id === g.serviceId)?.variants.find((v) => v.duration === g.duration)?.price ?? 0) + picked(g).reduce((x, a) => x + a.price, 0), 0)
   const valid = guests.every((g) => g.serviceId && g.duration) && (channel.kind !== 'agency' || agencyRef.trim())
 
   const save = () => {
@@ -89,7 +101,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
           id: `g${Date.now()}${gi}`,
           name: g.name.trim() || (gi === 0 && known?.nickname) || (channel.kind === 'walkin' ? 'Walk-in' : `ลูกค้า ${gi + 1}`),
           customerId: g.customerId ?? (gi === 0 ? known?.id : undefined),
-          items: [{ id: `i${Date.now()}${gi}`, serviceId: g.serviceId, duration: g.duration, price, start, staffId: g.staffId, bedId: g.bedId, isRequest: g.isRequest }],
+          items: [{ id: `i${Date.now()}${gi}`, serviceId: g.serviceId, duration: g.duration, price, start, staffId: g.staffId, bedId: g.bedId, isRequest: g.isRequest, addons: picked(g).length ? picked(g) : undefined }],
         }
       }),
     })
@@ -149,7 +161,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
               <div className="space-y-3">
                 <ToggleGroup type="single" variant="chip" className="flex-wrap" aria-label="บริการ" value={g.serviceId} onValueChange={(v) => {
                   const s = services.find((x) => x.id === v)
-                  if (s) update(gi, { serviceId: s.id, duration: s.variants[0].duration })
+                  if (s) update(gi, { serviceId: s.id, duration: s.variants[0].duration, addons: {} })
                 }}>
                   {services.filter((s) => s.active && serviceGroups.find((x) => x.id === s.groupId)?.active).map((s) => <ToggleGroupItem key={s.id} value={s.id}>{s.name}</ToggleGroupItem>)}
                 </ToggleGroup>
@@ -160,6 +172,15 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
                     ))}
                   </ToggleGroup>
                 )}
+
+                {svc && addonsFor(svc.id).map((a) => (
+                  <FieldSet key={a.id}>
+                    <FieldLegend variant="label">{a.name} (ไม่บังคับ)</FieldLegend>
+                    <ToggleGroup type="single" variant="chip" className="flex-wrap" aria-label={a.name} value={g.addons[a.id] ?? ''} onValueChange={(v) => update(gi, { addons: { ...g.addons, [a.id]: v } })}>
+                      {a.options.map((o) => <ToggleGroupItem key={o.id} value={o.id}>{o.name} +฿{baht(o.price)}</ToggleGroupItem>)}
+                    </ToggleGroup>
+                  </FieldSet>
+                ))}
 
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
                   <Field>
@@ -207,7 +228,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
           )
         })}
 
-        <Button variant="outline" onClick={() => setGuests((a) => [...a, { name: '', serviceId: '', duration: 0, staffId: null, bedId: null, isRequest: false }])}>
+        <Button variant="outline" onClick={() => setGuests((a) => [...a, { name: '', serviceId: '', duration: 0, staffId: null, bedId: null, isRequest: false, addons: {} }])}>
           <Plus /> เพิ่มลูกค้าอีกคน
         </Button>
 

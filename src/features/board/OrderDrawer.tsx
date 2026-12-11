@@ -55,6 +55,9 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
                       <span>{svc.name} {i.duration} นาที</span>
                       <span>฿{baht(i.price)}</span>
                     </div>
+                    {i.addons?.map((a) => (
+                      <div key={a.id} className="mt-0.5 flex justify-between text-ink/70"><span>+ {a.name}</span><span>฿{baht(a.price)}</span></div>
+                    ))}
                     <div className="mt-1 flex items-center gap-1 text-ink/60">
                       {hhmm(i.start)}–{hhmm(i.start + i.duration)}, หมอ {staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ'}
                       {i.isRequest && <Star size={12} className="fill-honey-500 text-honey-500" aria-label="ลูกค้าขอ" />}, เตียง {beds.find((b) => b.id === i.bedId)?.name ?? 'ยังไม่ระบุ'}
