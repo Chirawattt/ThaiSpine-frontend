@@ -47,6 +47,40 @@ export interface Service {
   active: boolean
 }
 
+export interface AddonOption {
+  id: string
+  name: string
+  price: number
+  /** ค่ามือที่บวกเพิ่มให้หมอเมื่อขายตัวเลือกนี้ (สตางค์) */
+  commission: number
+}
+
+/** บริการเสริม เช่น ยาหม่อง — ผูกกับกลุ่มบริการที่ขายพ่วงได้ */
+export interface Addon {
+  id: string
+  name: string
+  groupIds: string[]
+  options: AddonOption[]
+  active: boolean
+}
+
+export interface ProductGroup {
+  id: string
+  name: string
+}
+
+export interface Product {
+  id: string
+  groupId: string
+  name: string
+  barcode: string
+  price: number
+  cost: number
+  /** จำนวนคงเหลือ — shortcut: แก้ตัวเลขตรง ๆ ยังไม่มีประวัติเข้า/ออกสต็อก (architecture stock_movements) */
+  stock: number
+  active: boolean
+}
+
 export interface Channel {
   id: string
   name: string

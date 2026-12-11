@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronDown, MoreHorizontal, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ type Del = { kind: 'service'; item: Service; error?: string } | { kind: 'group';
 
 const kindText = (s: Service) => s.bedKinds.map((k) => (k === 'bed' ? 'เตียง' : 'เก้าอี้')).join(' · ')
 
-export function ServicesPage() {
+export function ServicesPage({ lead }: { lead: ReactNode }) {
   const { services, serviceGroups, saveService, deleteService, moveService, saveGroup, deleteGroup, moveGroup } = useStore()
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<Record<string, boolean>>({})
@@ -44,9 +44,10 @@ export function ServicesPage() {
   }
 
   return (
-    <div className="flex h-full min-w-0 flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-wood-100 bg-white px-5 py-3">
-        <h1 className="mr-auto text-2xl font-semibold">บริการ</h1>
+    <div className="h-full overflow-auto p-5">
+      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {lead}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/50" aria-hidden />
           <Input className="w-56 pl-9" aria-label="ค้นหาบริการ" placeholder="ค้นหาบริการ" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -60,9 +61,10 @@ export function ServicesPage() {
             <DropdownMenuItem onSelect={() => setGroupDlg({})}>กลุ่มบริการ</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-auto p-5">
+      <div className="space-y-4">
         {!serviceGroups.length && <p className="text-ink/70">ยังไม่มีกลุ่มบริการ กด “สร้าง” แล้วเลือกกลุ่มบริการเพื่อเริ่มต้น</p>}
         {serviceGroups.map((g, gi) => {
           const all = services.filter((s) => s.groupId === g.id)

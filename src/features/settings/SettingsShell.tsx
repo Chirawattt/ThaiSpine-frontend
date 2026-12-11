@@ -28,9 +28,9 @@ export function SettingsShell({ title, dirty, canSave = true, onSave, onReset, c
 }
 
 /** แท็บของหน้า (ปุ่มกลุ่มเลือกได้ทีละอัน) */
-export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: string }[] }) {
+export function Tabs<T extends string>({ value, onChange, tabs, className = 'mb-4' }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: string }[]; className?: string }) {
   return (
-    <ToggleGroup type="single" variant="outline" spacing={0} value={value} onValueChange={(v) => v && onChange(v as T)} aria-label="หมวดตั้งค่า" className="mb-4">
+    <ToggleGroup type="single" variant="outline" spacing={0} value={value} onValueChange={(v) => v && onChange(v as T)} aria-label="หมวดตั้งค่า" className={className}>
       {tabs.map((t) => <ToggleGroupItem key={t.value} value={t.value} className={seg}>{t.label}</ToggleGroupItem>)}
     </ToggleGroup>
   )

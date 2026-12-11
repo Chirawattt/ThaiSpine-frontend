@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, ServiceGroup, Shift, Shop, Staff } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Product, ProductGroup, Service, ServiceGroup, Shift, Shop, Staff } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -46,6 +46,20 @@ export const services: Service[] = [
   { id: 'foot', groupId: 'foot', name: 'นวดเท้า', short: 'นวดเท้า', nameEn: 'Foot Massage', bedKinds: ['chair'], active: true, variants: [{ duration: 30, price: B(250), cost: 0, commission: B(70) }, { duration: 60, price: B(400), cost: 0, commission: B(140) }] },
   { id: 'neck', groupId: 'massage', name: 'นวดคอ บ่า ไหล่', short: 'คอบ่าไหล่', nameEn: 'Neck, Shoulder & Back Massage', bedKinds: ['bed', 'chair'], active: true, variants: [{ duration: 30, price: B(250), cost: 0, commission: B(70) }, { duration: 60, price: B(400), cost: 0, commission: B(140) }] },
   { id: 'herbal', groupId: 'massage', name: 'นวดประคบสมุนไพร', short: 'ประคบ', nameEn: 'Herbal Compress Massage', bedKinds: ['bed'], active: true, variants: [{ duration: 90, price: B(800), cost: 0, commission: B(240) }] },
+]
+
+export const addons: Addon[] = [
+  { id: 'ad1', name: 'ยาหม่อง', groupIds: ['massage'], active: true, options: [{ id: 'ao1', name: 'ยาหม่อง', price: B(30), commission: B(0) }] },
+]
+
+export const productGroups: ProductGroup[] = [
+  { id: 'pg1', name: 'เก๊กฮวย' },
+  { id: 'pg2', name: 'ยาหม่อง' },
+]
+export const products: Product[] = [
+  { id: 'p1', groupId: 'pg1', name: 'เล็ก', barcode: '', price: B(40), cost: B(15), stock: 24, active: true },
+  { id: 'p2', groupId: 'pg1', name: 'ใหญ่', barcode: '', price: B(55), cost: B(22), stock: 12, active: true },
+  { id: 'p3', groupId: 'pg2', name: 'ยาหม่อง', barcode: '', price: B(100), cost: B(45), stock: 8, active: true },
 ]
 
 export const channels: Channel[] = [

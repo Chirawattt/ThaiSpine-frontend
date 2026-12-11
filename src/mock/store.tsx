@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { samePhone } from '../lib/customer'
-import type { AppSettings, CashEntry, Customer, Item, Order, Payment, Service, ServiceGroup, Shift, Shop, Staff, WageClear } from '../types'
+import type { AppSettings, CashEntry, Customer, Item, Addon, Order, Payment, Product, ProductGroup, Service, ServiceGroup, Shift, Shop, Staff, WageClear } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
@@ -47,6 +47,15 @@ interface Store {
   saveGroup: (g: ServiceGroup) => string | null
   deleteGroup: (id: string) => string | null
   moveGroup: (id: string, dir: -1 | 1) => void
+  addons: Addon[]
+  saveAddon: (a: Addon) => void
+  deleteAddon: (id: string) => void
+  productGroups: ProductGroup[]
+  products: Product[]
+  saveProduct: (p: Product) => void
+  deleteProduct: (id: string) => void
+  saveProductGroup: (g: ProductGroup) => string | null
+  deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
   updateOrder: (id: string, patch: Partial<Order>) => void
@@ -77,6 +86,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [shop, saveShop] = useState(mock.defaultShop)
   const [services, setServices] = useState(mock.services)
   const [serviceGroups, setGroups] = useState(mock.serviceGroups)
+  const [addons, setAddons] = useState(mock.addons)
+  const [productGroups, setProductGroups] = useState(mock.productGroups)
+  const [products, setProducts] = useState(mock.products)
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const store: Store = {
@@ -153,6 +165,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deleteGroup: (id) => {
       if (services.some((x) => x.groupId === id)) return 'กลุ่มนี้ยังมีบริการอยู่ ย้ายหรือลบบริการก่อน'
       setGroups((all) => all.filter((x) => x.id !== id))
+      setAddons((all) => all.map((a) => ({ ...a, groupIds: a.groupIds.filter((g) => g !== id) })))
+      return null
+    },
+    addons,
+    saveAddon: (a) => setAddons((all) => (all.some((x) => x.id === a.id) ? all.map((x) => (x.id === a.id ? a : x)) : [...all, a])),
+    deleteAddon: (id) => setAddons((all) => all.filter((x) => x.id !== id)),
+    productGroups,
+    products,
+    saveProduct: (p) => setProducts((all) => (all.some((x) => x.id === p.id) ? all.map((x) => (x.id === p.id ? p : x)) : [...all, p])),
+    deleteProduct: (id) => setProducts((all) => all.filter((x) => x.id !== id)),
+    saveProductGroup: (g) => {
+      if (!g.name.trim()) return 'ใส่ชื่อกลุ่ม'
+      if (productGroups.some((x) => x.id !== g.id && x.name.trim().toLowerCase() === g.name.trim().toLowerCase())) return 'มีกลุ่มชื่อนี้แล้ว'
+      setProductGroups((all) => (all.some((x) => x.id === g.id) ? all.map((x) => (x.id === g.id ? g : x)) : [...all, g]))
+      return null
+    },
+    deleteProductGroup: (id) => {
+      if (products.some((x) => x.groupId === id)) return 'กลุ่มนี้ยังมีสินค้าอยู่ ย้ายหรือลบสินค้าก่อน'
+      setProductGroups((all) => all.filter((x) => x.id !== id))
       return null
     },
     moveGroup: (id, dir) =>
