@@ -23,15 +23,28 @@ export interface Bed {
 export interface ServiceVariant {
   duration: number
   price: number
+  /** ต้นทุนต่อรอบ (สตางค์) — เก็บไว้ ยังไม่มีรายงานกำไรที่อ่านค่านี้ */
+  cost: number
+  /** ค่ามือหมอต่อรอบ (สตางค์) เท่ากันทุกคน — architecture 5.6 commission_rules scope 'all' */
+  commission: number
+}
+
+export interface ServiceGroup {
+  id: string
+  name: string
+  active: boolean
 }
 
 export interface Service {
   id: string
+  groupId: string
   name: string
   short: string
   nameEn: string
   variants: ServiceVariant[]
   bedKinds: ResourceKind[]
+  /** ปิด = ไม่โผล่ตอนจอง แต่ออเดอร์เก่ายังอ่านชื่อ/ค่ามือได้ */
+  active: boolean
 }
 
 export interface Channel {

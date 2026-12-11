@@ -1,10 +1,10 @@
 import { CircleCheck, Clock, HandCoins, HandHeart, RotateCcw, Star, User } from 'lucide-react'
+import { useStore } from '../../mock/store'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { DndContext, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { useEffect, useRef } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, paymentStatus } from '../../lib/format'
 import { paymentLabel } from '../../lib/labels'
-import { services } from '../../mock/data'
 import type { Guest, Item, Order, OrderStatus, PaymentStatus } from '../../types'
 
 const SLOT = 30
@@ -161,6 +161,7 @@ export function BoardGrid({
 }
 
 function BoardCard({ card, readOnly, onOpen }: { card: Card; readOnly: boolean; onOpen: () => void }) {
+  const { services } = useStore()
   const { order, guest, item } = card
   // ย้ายได้เฉพาะคิวที่ยังไม่เริ่มบริการ และไม่ใช่วันที่ผ่านมาแล้ว
   const movable = order.status === 'booked' && !readOnly

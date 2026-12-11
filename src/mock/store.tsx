@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { samePhone } from '../lib/customer'
-import type { AppSettings, CashEntry, Customer, Item, Order, Payment, Shift, Shop, Staff, WageClear } from '../types'
+import type { AppSettings, CashEntry, Customer, Item, Order, Payment, Service, ServiceGroup, Shift, Shop, Staff, WageClear } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
@@ -36,6 +36,17 @@ interface Store {
   saveSettings: (s: AppSettings) => void
   shop: Shop
   saveShop: (s: Shop) => void
+  /** เรียงตามลำดับแสดงผล — กลุ่มเรียงใน serviceGroups, บริการเรียงในกลุ่มตามลำดับใน services */
+  serviceGroups: ServiceGroup[]
+  services: Service[]
+  /** เพิ่ม/แก้บริการ (id เดิม = แก้) — คืนข้อความเหตุผลถ้าบันทึกไม่ได้ */
+  saveService: (s: Service) => string | null
+  deleteService: (id: string) => string | null
+  /** เลื่อนขึ้น/ลงภายในกลุ่มเดียวกัน */
+  moveService: (id: string, dir: -1 | 1) => void
+  saveGroup: (g: ServiceGroup) => string | null
+  deleteGroup: (id: string) => string | null
+  moveGroup: (id: string, dir: -1 | 1) => void
   shiftPrompt: (() => void) | null
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
   updateOrder: (id: string, patch: Partial<Order>) => void
@@ -64,6 +75,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [wageClears, setWageClears] = useState<WageClear[]>([])
   const [settings, saveSettings] = useState(mock.defaultSettings)
   const [shop, saveShop] = useState(mock.defaultShop)
+  const [services, setServices] = useState(mock.services)
+  const [serviceGroups, setGroups] = useState(mock.serviceGroups)
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const store: Store = {
@@ -107,6 +120,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveSettings,
     shop,
     saveShop,
+    serviceGroups,
+    services,
+    saveService: (sv) => {
+      const old = services.find((x) => x.id === sv.id)
+      // ระยะเวลาที่ออเดอร์เคยใช้ ลบไม่ได้ ไม่งั้นค่ามือ/ราคาย้อนหลังเพี้ยน
+      const lost = old?.variants.find((v) => !sv.variants.some((n) => n.duration === v.duration) && orders.some((o) => o.guests.some((g) => g.items.some((i) => i.serviceId === sv.id && i.duration === v.duration))))
+      if (lost) return `ลบช่วง ${lost.duration} นาทีไม่ได้ เพราะมีออเดอร์ใช้อยู่ — ปิดใช้งานบริการแทนได้`
+      setServices((all) => (old ? all.map((x) => (x.id === sv.id ? sv : x)) : [...all, sv]))
+      return null
+    },
+    deleteService: (id) => {
+      if (orders.some((o) => o.guests.some((g) => g.items.some((i) => i.serviceId === id)))) return 'มีออเดอร์ใช้บริการนี้แล้ว ลบไม่ได้ — ปิดใช้งานแทน'
+      setServices((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    moveService: (id, dir) =>
+      setServices((all) => {
+        const g = all.find((x) => x.id === id)?.groupId
+        const ids = all.filter((x) => x.groupId === g).map((x) => x.id)
+        const j = ids.indexOf(id) + dir
+        if (j < 0 || j >= ids.length) return all
+        const swap = ids[j]
+        return all.map((x) => (x.id === id ? all.find((y) => y.id === swap)! : x.id === swap ? all.find((y) => y.id === id)! : x))
+      }),
+    saveGroup: (g) => {
+      if (!g.name.trim()) return 'ใส่ชื่อกลุ่ม'
+      if (serviceGroups.some((x) => x.id !== g.id && x.name.trim().toLowerCase() === g.name.trim().toLowerCase())) return 'มีกลุ่มชื่อนี้แล้ว'
+      setGroups((all) => (all.some((x) => x.id === g.id) ? all.map((x) => (x.id === g.id ? g : x)) : [...all, g]))
+      return null
+    },
+    deleteGroup: (id) => {
+      if (services.some((x) => x.groupId === id)) return 'กลุ่มนี้ยังมีบริการอยู่ ย้ายหรือลบบริการก่อน'
+      setGroups((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    moveGroup: (id, dir) =>
+      setGroups((all) => {
+        const i = all.findIndex((x) => x.id === id)
+        const j = i + dir
+        if (j < 0 || j >= all.length) return all
+        const next = [...all]
+        ;[next[i], next[j]] = [next[j], next[i]]
+        return next
+      }),
     shiftPrompt,
     addOrder: (o) =>
       setOrders((all) => {
@@ -171,7 +228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       if (next.bedId) {
         const bed = mock.beds.find((b) => b.id === next.bedId)!
-        const svc = mock.services.find((x) => x.id === next.serviceId)!
+        const svc = services.find((x) => x.id === next.serviceId)!
         if (!svc.bedKinds.includes(bed.kind)) return `${svc.name} ใช้${bed.kind === 'chair' ? 'เก้าอี้' : 'เตียง'} ${bed.name} ไม่ได้`
         if (!store.isFree('bedId', bed.id, order.date, next.start, end, item.id)) return `${bed.kind === 'chair' ? 'เก้าอี้' : 'เตียง'} ${bed.name} ไม่ว่างช่วง ${range}`
       }

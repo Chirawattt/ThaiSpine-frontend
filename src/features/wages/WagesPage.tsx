@@ -20,7 +20,7 @@ const panel = 'rounded-xl border border-wood-100 bg-white p-4 lg:h-full lg:overf
 const hours = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} ชม.`
 
 export function WagesPage() {
-  const { orders, staff, wageClears, clearWages } = useStore()
+  const { orders, staff, services, wageClears, clearWages } = useStore()
   const today = todayISO()
   const [tab, setTab] = useState<'pending' | 'history'>('pending')
   const [until, setUntil] = useState(today)
@@ -33,7 +33,7 @@ export function WagesPage() {
   const clearOf = new Map(wageClears.flatMap((c) => c.keys.map((k) => [k, c] as const)))
   const pending = tab === 'pending'
   const rows = staff.map((s) => {
-    const days = wageDays(orders, s).filter((d) =>
+    const days = wageDays(orders, s, services).filter((d) =>
       pending ? d.date <= until && !clearOf.has(d.key) : d.date >= range.from && d.date <= range.to && clearOf.has(d.key),
     )
     return { s, days, total: days.reduce((sum, d) => sum + d.payable, 0) }
@@ -48,7 +48,7 @@ export function WagesPage() {
   const commission = days.reduce((sum, d) => sum + d.commission, 0)
   const topup = days.reduce((sum, d) => sum + d.topup, 0)
   const total = commission + topup
-  const byService = [...items.reduce((m, i) => m.set(itemName(i), (m.get(itemName(i)) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b, 'th'))
+  const byService = [...items.reduce((m, i) => m.set(itemName(i, services), (m.get(itemName(i, services)) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b, 'th'))
   const firstDate = days.reduce((min, d) => (d.date < min ? d.date : min), today)
 
   const confirm = () => {
@@ -141,10 +141,10 @@ export function WagesPage() {
                           <li key={i.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                             <span>
                               <span className="mr-2 text-ink/50">{hhmm(i.start)}</span>
-                              {itemName(i)}
+                              {itemName(i, services)}
                               {i.isRequest && <span className="ml-2 rounded-full bg-honey-100 px-1.5 text-xs text-honey-500">รีเควส</span>}
                             </span>
-                            <span className="tabular-nums">{baht(rateOf(i))}</span>
+                            <span className="tabular-nums">{baht(rateOf(i, services))}</span>
                           </li>
                         ))}
                       </ul>

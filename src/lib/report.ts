@@ -1,8 +1,8 @@
-import { channels, customerPackages, services } from '../mock/data'
+import { channels, customerPackages } from '../mock/data'
 import { genderLabel } from './customer'
 import { addDays, orderItems } from './format'
 import { wageDays } from './wage'
-import type { Customer, Item, Order, PayMethod, Shift, Staff } from '../types'
+import type { Customer, Item, Order, PayMethod, Service, Shift, Staff } from '../types'
 
 export const FIRST_HOUR = 10
 export const LAST_HOUR = 23
@@ -46,8 +46,8 @@ const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay()
  * รายงานตามช่วงวันที่ — รายรับคิดตามวันใช้บริการ (ไม่รวมยกเลิก/ไม่มา) ส่วน "เงินเข้า" คิดตามยอดชำระ
  * shortcut: Payment.at เป็นนาทีไม่มีวันที่ จึงใช้วันที่ของออเดอร์แทนวันที่ชำระ; ไม่มีข้อมูลแพ็กเกจ/วอเชอร์/สินค้า/ส่วนลด/VAT จึงไม่คิด
  */
-export function buildReport(input: { orders: Order[]; staff: Staff[]; customers: Customer[]; shifts: Shift[]; from: string; to: string; today: string }) {
-  const { orders, staff, customers, shifts, from, to, today } = input
+export function buildReport(input: { orders: Order[]; staff: Staff[]; services: Service[]; customers: Customer[]; shifts: Shift[]; from: string; to: string; today: string }) {
+  const { orders, staff, services, customers, shifts, from, to, today } = input
   const inRange = orders.filter((o) => o.date >= from && o.date <= to)
   const isLive = (o: Order) => o.status !== 'cancelled' && o.status !== 'no_show'
   const live = inRange.filter(isLive)
@@ -63,7 +63,7 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; customers:
   const byMethod: Record<PayMethod, number> = { cash: 0, transfer: 0, card: 0, ewallet: 0 }
   for (const o of inRange) for (const p of o.payments) byMethod[p.method] += p.amount
 
-  const commissionCost = staff.reduce((s, st) => s + wageDays(orders, st).filter((d) => d.date >= from && d.date <= to).reduce((x, d) => x + d.payable, 0), 0)
+  const commissionCost = staff.reduce((s, st) => s + wageDays(orders, st, services).filter((d) => d.date >= from && d.date <= to).reduce((x, d) => x + d.payable, 0), 0)
 
   const guestsTotal = live.reduce((s, o) => s + o.guests.length, 0)
 

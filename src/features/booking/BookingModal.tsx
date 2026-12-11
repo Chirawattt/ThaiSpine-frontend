@@ -10,7 +10,7 @@ import { samePhone } from '@/lib/customer'
 import type { Customer } from '@/types'
 import { Modal } from '../../components/Modal'
 import { baht, DAY_END, DAY_START, hhmm } from '../../lib/format'
-import { beds, channels, services } from '../../mock/data'
+import { beds, channels } from '../../mock/data'
 import { useStore } from '../../mock/store'
 
 export interface BookingInit {
@@ -37,7 +37,7 @@ const NONE = 'none'
 const slots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => DAY_START + i * 15)
 
 export function BookingModal({ init, onClose }: { init: BookingInit; onClose: () => void }) {
-  const { staffOnDate, isFree, addOrder, customers } = useStore()
+  const { staffOnDate, isFree, addOrder, customers, services, serviceGroups } = useStore()
   const [channelId, setChannelId] = useState('walkin')
   const [agencyRef, setAgencyRef] = useState('')
   const [phone, setPhone] = useState(init.customer?.phone ?? '')
@@ -151,7 +151,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
                   const s = services.find((x) => x.id === v)
                   if (s) update(gi, { serviceId: s.id, duration: s.variants[0].duration })
                 }}>
-                  {services.map((s) => <ToggleGroupItem key={s.id} value={s.id}>{s.name}</ToggleGroupItem>)}
+                  {services.filter((s) => s.active && serviceGroups.find((x) => x.id === s.groupId)?.active).map((s) => <ToggleGroupItem key={s.id} value={s.id}>{s.name}</ToggleGroupItem>)}
                 </ToggleGroup>
                 {svc && (
                   <ToggleGroup type="single" variant="chip" className="flex-wrap" aria-label="ระยะเวลา" value={String(g.duration)} onValueChange={(v) => v && update(gi, { duration: Number(v) })}>

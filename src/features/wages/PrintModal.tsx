@@ -87,7 +87,7 @@ function SlipView({ s, when, l, full }: { s: Slip; when: string; l: (typeof L)[L
 }
 
 export function PrintModal({ onClose }: { onClose: () => void }) {
-  const { orders, staff } = useStore()
+  const { orders, staff, services } = useStore()
   const today = todayISO()
   const [mode, setMode] = useState<'day' | 'range'>('day')
   const [day, setDay] = useState(today)
@@ -104,17 +104,17 @@ export function PrintModal({ onClose }: { onClose: () => void }) {
 
   const slips = staff
     .map((s) => {
-      const days = wageDays(orders, s).filter((d) => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+      const days = wageDays(orders, s, services).filter((d) => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date))
       const items = days.flatMap((d) => d.items.map((i) => ({ i, date: d.date })))
       const commission = days.reduce((sum, d) => sum + d.commission, 0)
       const topup = days.reduce((sum, d) => sum + d.topup, 0)
-      const label = (it: (typeof items)[number]) => (from === to ? itemName(it.i, lang) : `${it.date.slice(5).split('-').reverse().join('/')} ${itemName(it.i, lang)}`)
+      const label = (it: (typeof items)[number]) => (from === to ? itemName(it.i, services, lang) : `${it.date.slice(5).split('-').reverse().join('/')} ${itemName(it.i, services, lang)}`)
       const rows = full
-        ? items.map((it, n) => ({ qty: n + 1, name: label(it), amount: rateOf(it.i) }))
+        ? items.map((it, n) => ({ qty: n + 1, name: label(it), amount: rateOf(it.i, services) }))
         : [...items.reduce((m, it) => {
-            const k = itemName(it.i, lang)
+            const k = itemName(it.i, services, lang)
             const prev = m.get(k) ?? { qty: 0, name: k, amount: 0 }
-            return m.set(k, { ...prev, qty: prev.qty + 1, amount: prev.amount + rateOf(it.i) })
+            return m.set(k, { ...prev, qty: prev.qty + 1, amount: prev.amount + rateOf(it.i, services) })
           }, new Map<string, { qty: number; name: string; amount: number }>()).values()]
       const slip: Slip = {
         name: s.nickname,

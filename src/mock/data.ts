@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, Shift, Shop, Staff } from '../types'
+import type { AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, ServiceGroup, Shift, Shop, Staff } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -35,12 +35,17 @@ export const beds: Bed[] = [
   { id: 'F3', name: 'F3', room: 'โซนนวดเท้า', kind: 'chair' },
 ]
 
+export const serviceGroups: ServiceGroup[] = [
+  { id: 'massage', name: 'Massage', active: true },
+  { id: 'oil', name: 'Oil Massage', active: true },
+  { id: 'foot', name: 'Foot', active: true },
+]
 export const services: Service[] = [
-  { id: 'thai', name: 'นวดไทย', short: 'นวดไทย', nameEn: 'Thai Massage', bedKinds: ['bed'], variants: [{ duration: 60, price: B(400) }, { duration: 90, price: B(550) }, { duration: 120, price: B(700) }] },
-  { id: 'oil', name: 'นวดน้ำมันอโรมา', short: 'อโรมา', nameEn: 'Aroma Oil Massage', bedKinds: ['bed'], variants: [{ duration: 60, price: B(700) }, { duration: 90, price: B(950) }, { duration: 120, price: B(1200) }] },
-  { id: 'foot', name: 'นวดเท้า', short: 'นวดเท้า', nameEn: 'Foot Massage', bedKinds: ['chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
-  { id: 'neck', name: 'นวดคอ บ่า ไหล่', short: 'คอบ่าไหล่', nameEn: 'Neck, Shoulder & Back Massage', bedKinds: ['bed', 'chair'], variants: [{ duration: 30, price: B(250) }, { duration: 60, price: B(400) }] },
-  { id: 'herbal', name: 'นวดประคบสมุนไพร', short: 'ประคบ', nameEn: 'Herbal Compress Massage', bedKinds: ['bed'], variants: [{ duration: 90, price: B(800) }] },
+  { id: 'thai', groupId: 'massage', name: 'นวดไทย', short: 'นวดไทย', nameEn: 'Thai Massage', bedKinds: ['bed'], active: true, variants: [{ duration: 60, price: B(400), cost: 0, commission: B(120) }, { duration: 90, price: B(550), cost: 0, commission: B(180) }, { duration: 120, price: B(700), cost: 0, commission: B(240) }] },
+  { id: 'oil', groupId: 'oil', name: 'นวดน้ำมันอโรมา', short: 'อโรมา', nameEn: 'Aroma Oil Massage', bedKinds: ['bed'], active: true, variants: [{ duration: 60, price: B(700), cost: 0, commission: B(180) }, { duration: 90, price: B(950), cost: 0, commission: B(270) }, { duration: 120, price: B(1200), cost: 0, commission: B(360) }] },
+  { id: 'foot', groupId: 'foot', name: 'นวดเท้า', short: 'นวดเท้า', nameEn: 'Foot Massage', bedKinds: ['chair'], active: true, variants: [{ duration: 30, price: B(250), cost: 0, commission: B(70) }, { duration: 60, price: B(400), cost: 0, commission: B(140) }] },
+  { id: 'neck', groupId: 'massage', name: 'นวดคอ บ่า ไหล่', short: 'คอบ่าไหล่', nameEn: 'Neck, Shoulder & Back Massage', bedKinds: ['bed', 'chair'], active: true, variants: [{ duration: 30, price: B(250), cost: 0, commission: B(70) }, { duration: 60, price: B(400), cost: 0, commission: B(140) }] },
+  { id: 'herbal', groupId: 'massage', name: 'นวดประคบสมุนไพร', short: 'ประคบ', nameEn: 'Herbal Compress Massage', bedKinds: ['bed'], active: true, variants: [{ duration: 90, price: B(800), cost: 0, commission: B(240) }] },
 ]
 
 export const channels: Channel[] = [
@@ -95,14 +100,6 @@ const seed: Order[] = [
   order(14, 'klook', 'booked', [guest('Lucas', item('oil', 90, h(15), 's6', 'C1')), guest('Emma', item('oil', 90, h(15), 's7', 'C2'))], [], { date: TOMORROW, agencyRef: 'KL-90233' }),
   order(15, 'line', 'booked', [guest('คุณบี', item('foot', 60, h(18), null, null))], [], { date: TOMORROW }),
 ]
-// ค่ามือต่อรายการ (สตางค์) ตามบริการ × ระยะเวลา — เท่ากันทุกคน (architecture 5.6 commission_rules scope 'all')
-export const commissionRates: Record<string, number> = {
-  'thai:60': B(120), 'thai:90': B(180), 'thai:120': B(240),
-  'oil:60': B(180), 'oil:90': B(270), 'oil:120': B(360),
-  'foot:30': B(70), 'foot:60': B(140),
-  'neck:30': B(70), 'neck:60': B(140),
-  'herbal:90': B(240),
-}
 
 export const ageRanges = ['ต่ำกว่า 20', '20–29', '30–39', '40–49', '50 ขึ้นไป']
 export const nationalities = ['ไทย', 'จีน', 'ญี่ปุ่น', 'เกาหลี', 'อินเดีย', 'รัสเซีย', 'อเมริกัน', 'อังกฤษ', 'เยอรมัน', 'ฝรั่งเศส', 'อื่น ๆ']

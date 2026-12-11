@@ -7,14 +7,13 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Modal } from '../../components/Modal'
 import { baht, orderTotal, paidAmount, toSatang } from '../../lib/format'
 import { methodLabel } from '../../lib/labels'
-import { services } from '../../mock/data'
 import { useStore } from '../../mock/store'
 import type { PayMethod } from '../../types'
 
 const methods = Object.keys(methodLabel) as PayMethod[]
 
 export function PaymentModal({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-  const { orders, pay } = useStore()
+  const { orders, services, pay } = useStore()
   const order = orders.find((o) => o.id === orderId)!
   const remaining = orderTotal(order) - paidAmount(order)
 

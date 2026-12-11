@@ -15,7 +15,7 @@ import { live, orderColumns, toRow } from './orderColumns'
 import { RangePicker } from './RangePicker'
 
 export function HistoryPage() {
-  const { orders, staff, withShift } = useStore()
+  const { orders, staff, services, withShift } = useStore()
   const today = todayISO()
   const [range, setRange] = useState({ from: today, to: today })
   const [q, setQ] = useState('')
@@ -34,7 +34,7 @@ export function HistoryPage() {
     .filter((o) => channel === ALL || o.channelId === channel)
     .filter((o) => staffId === ALL || orderItems(o).some((i) => i.staffId === staffId))
     .filter((o) => !query || [o.orderNo, o.phone ?? '', ...o.guests.map((g) => g.name)].some((t) => t.toLowerCase().includes(query)))
-    .map((o) => toRow(o, staff))
+    .map((o) => toRow(o, staff, services))
   const table = useDataTable(orderColumns, rows, { storageKey: 'thaispine.history.hidden', sortKey: 'when' })
 
   const sales = rows.filter(live).reduce((s, r) => s + r.total, 0)

@@ -6,12 +6,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { baht, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '../../lib/labels'
-import { beds, cancelReasons, channels, services } from '../../mock/data'
+import { beds, cancelReasons, channels } from '../../mock/data'
 import { useStore } from '../../mock/store'
 import type { Item } from '../../types'
 
 export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onClose: () => void; onPay: (id: string) => void }) {
-  const { orders, staff, updateOrder } = useStore()
+  const { orders, staff, services, updateOrder } = useStore()
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const order = orders.find((o) => o.id === orderId)
@@ -129,7 +129,7 @@ const startSlots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => 
 
 // ทางเลือกแทนการลากการ์ด (WCAG 2.5.7): ย้ายด้วยการเลือกจากรายการ
 function MoveForm({ orderId, date, item }: { orderId: string; date: string; item: Item }) {
-  const { staffOnDate, moveItem } = useStore()
+  const { staffOnDate, moveItem, services } = useStore()
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState(item.start)
   const [staffId, setStaffId] = useState(item.staffId ?? NONE)

@@ -20,6 +20,8 @@ const money = (s: number) => `฿${baht(Math.round(s / 100) * 100)}`
 
 interface CsvRow extends ItemRow {
   staff: string
+  name: string
+  commission: number
 }
 // ไฟล์ดาวน์โหลด: 1 แถว = 1 รายการบริการ (เทียบชีต "ภาพรวม" ของระบบเก่า เฉพาะคอลัมน์ที่ระบบเรามีข้อมูล)
 const csvColumns: Column<CsvRow>[] = [
@@ -29,25 +31,25 @@ const csvColumns: Column<CsvRow>[] = [
   { key: 'channel', label: 'ช่องทางจอง', sort: (r) => r.order.channelId, csv: (r) => channelList.find((c) => c.id === r.order.channelId)?.name ?? '', cell: () => null },
   { key: 'guest', label: 'ลูกค้า', sort: (r) => r.guest, csv: (r) => r.guest, cell: (r) => r.guest },
   { key: 'phone', label: 'เบอร์โทร', sort: (r) => r.order.phone ?? '', csv: (r) => r.order.phone ?? '', cell: () => null },
-  { key: 'service', label: 'รายการ', sort: (r) => r.item.serviceId, csv: (r) => itemName(r.item), cell: () => null },
+  { key: 'service', label: 'รายการ', sort: (r) => r.item.serviceId, csv: (r) => r.name, cell: () => null },
   { key: 'minutes', label: 'เวลาบริการ (นาที)', sort: (r) => r.item.duration, csv: (r) => r.item.duration, cell: () => null },
   { key: 'price', label: 'ราคา (บาท)', sort: (r) => r.item.price, csv: (r) => r.item.price / 100, cell: () => null },
   { key: 'staff', label: 'หมอนวด', sort: (r) => r.staff, csv: (r) => r.staff, cell: () => null },
-  { key: 'commission', label: 'ค่ามือ (บาท)', sort: (r) => rateOf(r.item), csv: (r) => rateOf(r.item) / 100, cell: () => null },
+  { key: 'commission', label: 'ค่ามือ (บาท)', sort: (r) => r.commission, csv: (r) => r.commission / 100, cell: () => null },
   { key: 'request', label: 'รีเควส', sort: (r) => Number(r.item.isRequest), csv: (r) => (r.item.isRequest ? 'ใช่' : ''), cell: () => null },
   { key: 'status', label: 'สถานะ', sort: (r) => r.order.status, csv: (r) => statusLabel[r.order.status], cell: () => null },
   { key: 'pay', label: 'การชำระ', sort: (r) => r.order.id, csv: (r) => paymentLabel[paymentStatus(r.order)], cell: () => null },
 ]
 
 export function ReportsPage() {
-  const { orders, staff, customers, shifts, shift } = useStore()
+  const { orders, staff, services: catalog, customers, shifts, shift } = useStore()
   const today = todayISO()
   const [range, setRange] = useState({ from: addDays(today, -6), to: today })
   const [by, setBy] = useState<'count' | 'revenue'>('count')
   const [dayMode, setDayMode] = useState<'weekday' | 'date'>('weekday')
 
-  const r = buildReport({ orders, staff, customers, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
-  const csvRows: CsvRow[] = r.itemRows.map((x) => ({ ...x, staff: staff.find((s) => s.id === x.item.staffId)?.nickname ?? '' }))
+  const r = buildReport({ orders, staff, services: catalog, customers, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
+  const csvRows: CsvRow[] = r.itemRows.map((x) => ({ ...x, staff: staff.find((s) => s.id === x.item.staffId)?.nickname ?? '', name: itemName(x.item, catalog), commission: rateOf(x.item, catalog) }))
   const table = useDataTable(csvColumns, csvRows, { storageKey: 'thaispine.report.hidden', sortKey: 'date', tieKey: 'time' })
 
   const svcTotal = r.services.reduce((s, x) => s + x[by], 0)

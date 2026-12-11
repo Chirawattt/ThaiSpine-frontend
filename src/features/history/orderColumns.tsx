@@ -1,12 +1,12 @@
 import { baht, hhmm, orderItems, orderTotal, paymentStatus, thaiDateShort } from '@/lib/format'
 import { methodLabel, paymentLabel, statusDot, statusLabel } from '@/lib/labels'
 import type { Column } from '@/lib/table'
-import { channels, services } from '@/mock/data'
-import type { Order, Staff } from '@/types'
+import { channels } from '@/mock/data'
+import type { Order, Service, Staff } from '@/types'
 
 const uniq = (xs: string[]) => [...new Set(xs)]
 
-export function toRow(o: Order, staff: Staff[]) {
+export function toRow(o: Order, staff: Staff[], services: Service[]) {
   const items = orderItems(o)
   const start = Math.min(...items.map((i) => i.start))
   return {

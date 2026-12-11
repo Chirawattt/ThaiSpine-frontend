@@ -9,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { customerStats, fullName, genderLabel } from '@/lib/customer'
 import { baht, DAY_START, hhmm, nowMinutes, thaiDateLong, thaiDateShort, todayISO } from '@/lib/format'
 import { useDataTable } from '@/lib/table'
-import { customerPackages, services } from '@/mock/data'
+import { customerPackages } from '@/mock/data'
 import { useStore } from '@/mock/store'
 import { BookingModal } from '../booking/BookingModal'
 import { OrderDrawer } from '../board/OrderDrawer'
@@ -21,7 +21,7 @@ import { PackageHistory } from './PackageHistory'
 export function CustomerDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { customers, orders, staff, withShift, addCustomerNote } = useStore()
+  const { customers, orders, staff, services, withShift, addCustomerNote } = useStore()
   const today = todayISO()
   const [editing, setEditing] = useState(false)
   const [booking, setBooking] = useState(false)
@@ -33,7 +33,7 @@ export function CustomerDetailPage() {
   const c = customers.find((x) => x.id === id)
   const s = c ? customerStats(c, orders, today) : null
   const packages = customerPackages.filter((p) => p.customerId === id)
-  const table = useDataTable(orderColumns, s ? s.orders.map((o) => toRow(o, staff)) : [], {
+  const table = useDataTable(orderColumns, s ? s.orders.map((o) => toRow(o, staff, services)) : [], {
     storageKey: 'thaispine.customer-orders.hidden',
     sortKey: 'when',
     dir: -1,
@@ -149,7 +149,7 @@ export function CustomerDetailPage() {
               })}
             />
             <h3 className="mt-4 mb-2 text-sm font-medium text-ink/60">บริการ</h3>
-            <Ranking empty="ยังไม่มีข้อมูล" items={s.topServices.map(([sv, n]) => ({ key: sv, label: services.find((x) => x.id === sv)!.name, n }))} />
+            <Ranking empty="ยังไม่มีข้อมูล" items={s.topServices.map(([sv, n]) => ({ key: sv, label: services.find((x) => x.id === sv)?.name ?? sv, n }))} />
           </Card>
         </div>
 
