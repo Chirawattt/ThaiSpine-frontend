@@ -1,11 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { Layout } from './app/Layout'
-import { Placeholder } from './app/Placeholder'
 import { AttendancePage } from './features/attendance/AttendancePage'
 import { BoardPage } from './features/board/BoardPage'
 import { ReportsPage } from './features/reports/ReportsPage'
+import { GeneralPage } from './features/settings/GeneralPage'
+import { StorePage } from './features/settings/StorePage'
 import { WagesPage } from './features/wages/WagesPage'
 import { CashierPage } from './features/cashier/CashierPage'
 import { CustomerDetailPage } from './features/customers/CustomerDetailPage'
@@ -26,7 +27,14 @@ const router = createBrowserRouter([
       { path: '/cashier', element: <CashierPage /> },
       { path: '/wages', element: <WagesPage /> },
       { path: '/reports', element: <ReportsPage /> },
-      { path: '/settings', element: <Placeholder title="ตั้งค่า" plan={['ข้อมูลร้าน เวลาเปิดปิด', 'ห้อง/เตียง บริการ หมอนวด', 'ช่องทางจอง/รับเงิน ผู้ใช้และสิทธิ์']} /> },
+      {
+        path: '/settings',
+        children: [
+          { index: true, element: <Navigate to="general" replace /> },
+          { path: 'general', element: <GeneralPage /> },
+          { path: 'store', element: <StorePage /> },
+        ],
+      },
     ],
   },
 ])

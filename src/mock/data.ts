@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, Shift, Staff } from '../types'
+import type { AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, Service, Shift, Shop, Staff } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -186,3 +186,11 @@ export const customerPackages: CustomerPackage[] = [
   { id: 'p6', customerId: 'c3', name: 'ส่วนลดสมาชิก 10%', kind: 'percent', total: 10, left: 3, boughtAt: addDays(TODAY, -15), expiresAt: addDays(TODAY, 75) },
   { id: 'p4', customerId: 'c1', name: 'นวดน้ำมัน 5 ครั้ง', kind: 'times', total: 5, left: 2, boughtAt: addDays(TODAY, -80), expiresAt: addDays(TODAY, -10) },
 ]
+
+export const defaultSettings: AppSettings = { paymentTime: 'actual', boardView: 'staff', requireGender: false }
+
+// ข้อมูลตัวอย่าง ไม่ใช่ข้อมูลจริงของร้าน
+export const defaultShop: Shop = {
+  info: { code: '0001', name: 'Thai Spine', branch: 'สาขาหลัก', email: 'hello@example.com', phone: '0812345678', facebook: '', lineId: 'thaispine', address: '123 ถนนตัวอย่าง ตำบลตัวอย่าง อำเภอเมือง จังหวัดตัวอย่าง 10000' },
+  hours: Array.from({ length: 7 }, () => ({ open: true, from: 10 * 60, to: 24 * 60 })),
+}

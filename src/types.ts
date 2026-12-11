@@ -174,3 +174,36 @@ export interface WageClear {
   at: number
   keys: string[]
 }
+
+/** ตั้งค่าทั่วไป — ชื่อและค่าตรงกับ stores.settings ใน architecture 5.2.1 */
+export interface AppSettings {
+  /** actual = เวลากดชำระจริง · booking = ถ้าชำระก่อนเวลาจองใช้เวลาจริง เลยเวลาจองแล้วใช้เวลาจอง */
+  paymentTime: 'actual' | 'booking'
+  boardView: 'staff' | 'bed'
+  requireGender: boolean
+}
+
+export interface StoreInfo {
+  /** Store ID แก้ไม่ได้ */
+  code: string
+  name: string
+  branch: string
+  email: string
+  phone: string
+  facebook: string
+  lineId: string
+  address: string
+}
+
+/** เวลาเปิด-ปิดต่อวัน (นาทีจากเที่ยงคืน, ปิดเที่ยงคืน = 1440) */
+export interface DayHours {
+  open: boolean
+  from: number
+  to: number
+}
+
+export interface Shop {
+  info: StoreInfo
+  /** index = วันในสัปดาห์ 0 = อาทิตย์ */
+  hours: DayHours[]
+}

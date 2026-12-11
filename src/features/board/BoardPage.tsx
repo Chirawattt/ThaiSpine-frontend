@@ -17,7 +17,7 @@ import { OrderDrawer } from './OrderDrawer'
 const NONE = '__none'
 
 export function BoardPage() {
-  const { orders, staff, staffOnDate, withShift, moveItem } = useStore()
+  const { orders, staff, staffOnDate, withShift, moveItem, settings } = useStore()
   // วันที่อยู่ใน URL (?date=YYYY-MM-DD) → รีเฟรช/แชร์ลิงก์แล้วยังเป็นวันเดิม
   const [params, setParams] = useSearchParams()
   const today = todayISO()
@@ -25,7 +25,7 @@ export function BoardPage() {
   const setDate = (d: string) => setParams(d === today ? {} : { date: d }, { replace: true })
   const isToday = date === today
   const isPast = date < today
-  const [view, setView] = useState<'staff' | 'bed'>('staff')
+  const [view, setView] = useState<'staff' | 'bed'>(settings.boardView)
   const [booking, setBooking] = useState<BookingInit | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [paying, setPaying] = useState<string | null>(null)

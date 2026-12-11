@@ -1,13 +1,22 @@
-import { CalendarClock, ChartColumn, HandCoins, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, UserCheck, Users, Wallet } from 'lucide-react'
+import { CalendarClock, ChartColumn, ChevronDown, HandCoins, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, UserCheck, Users, Wallet } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { drawerCash } from '@/lib/cashier'
 import { baht } from '@/lib/format'
 import { OpenShiftModal } from '../features/cashier/OpenShiftModal'
 import { useStore } from '../mock/store'
 
-const menu = [
+// children = เมนูย่อย กาง/หุบได้ที่ปุ่มแม่ (เริ่มต้นกางเมื่ออยู่ในหมวดนั้น) · to ของแม่ = หน้าแรกของหมวด (ใช้ตอน sidebar ย่อ), base = ส่วนต้นของ URL ทั้งหมวด
+interface MenuItem {
+  to: string
+  label: string
+  icon: typeof Settings
+  base?: string
+  children?: { to: string; label: string; icon: typeof Settings }[]
+}
+
+const menu: MenuItem[] = [
   { to: '/', label: 'ตารางคิว', icon: CalendarClock },
   { to: '/attendance', label: 'เข้างาน', icon: UserCheck },
   { to: '/history', label: 'ประวัติออเดอร์', icon: ReceiptText },
@@ -15,13 +24,26 @@ const menu = [
   { to: '/cashier', label: 'แคชเชียร์', icon: Wallet },
   { to: '/wages', label: 'ค่ามือ', icon: HandCoins },
   { to: '/reports', label: 'รายงาน', icon: ChartColumn },
-  { to: '/settings', label: 'ตั้งค่า', icon: Settings },
+  {
+    to: '/settings/general',
+    base: '/settings',
+    label: 'ตั้งค่า',
+    icon: Settings,
+    // เพิ่มหมวดตั้งค่าใหม่ (ห้อง/เตียง บริการ หมอนวด ...) ที่นี่ + route ใน main.tsx
+    children: [
+      { to: '/settings/general', label: 'ทั่วไป', icon: SlidersHorizontal },
+      { to: '/settings/store', label: 'ข้อมูลร้าน', icon: Store },
+    ],
+  },
 ]
 
 const KEY = 'thaispine.sidebar'
 
 export function Layout() {
   const { shiftPrompt, shift, withShift } = useStore()
+  const { pathname } = useLocation()
+  // ผู้ใช้กาง/หุบเองเป็นหลัก ไม่งั้นกางตามหมวดที่อยู่
+  const [manual, setManual] = useState<Record<string, boolean>>({})
   // จำค่าที่ผู้ใช้เลือกไว้; ครั้งแรกย่อเองถ้าจอแคบกว่า 1024px
   const [open, setOpen] = useState(() => {
     const saved = localStorage.getItem(KEY)
@@ -63,22 +85,62 @@ export function Layout() {
         </div>
 
         <ul className="flex-1 space-y-0.5 overflow-y-auto px-2">
-          {menu.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                end
-                title={open ? undefined : label}
-                aria-label={open ? undefined : label}
-                className={({ isActive }) =>
-                  `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 ${open ? '' : 'justify-center'} ${isActive ? 'bg-white/12 font-medium text-white' : 'hover:bg-white/6'}`
-                }
-              >
-                <Icon size={19} strokeWidth={1.8} className="shrink-0" />
-                {open && <span className="truncate">{label}</span>}
-              </NavLink>
-            </li>
-          ))}
+          {menu.map(({ to, base, label, icon: Icon, children }) => {
+            const inGroup = !!base && (pathname === base || pathname.startsWith(`${base}/`))
+            const expanded = children && open ? (manual[to] ?? inGroup) : false
+            // เมนูเดี่ยว หรือ sidebar ย่อ (เมนูย่อยแสดงไม่ได้ → ไปหน้าแรกของหมวด)
+            if (!children || !open) {
+              return (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={to === '/'}
+                    title={open ? undefined : label}
+                    aria-label={open ? undefined : label}
+                    className={({ isActive }) =>
+                      `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 ${open ? '' : 'justify-center'} ${isActive || inGroup ? 'bg-white/12 font-medium text-white' : 'hover:bg-white/6'}`
+                    }
+                  >
+                    <Icon size={19} strokeWidth={1.8} className="shrink-0" />
+                    {open && <span className="truncate">{label}</span>}
+                  </NavLink>
+                </li>
+              )
+            }
+            // หมวดที่มีเมนูย่อย: พื้นหลังคลุมทั้งกล่อง (แม่ + ลูก)
+            return (
+              <li key={to} className={`overflow-hidden rounded-lg transition-colors duration-150 ${expanded || inGroup ? 'bg-white/10' : ''}`}>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={`sub-${to}`}
+                  onClick={() => setManual((m) => ({ ...m, [to]: !expanded }))}
+                  className={`flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm transition-colors duration-150 ${inGroup ? 'font-medium text-white' : 'hover:bg-white/6'}`}
+                >
+                  <Icon size={19} strokeWidth={1.8} className="shrink-0" />
+                  <span className="flex-1 truncate">{label}</span>
+                  <ChevronDown size={16} className={`shrink-0 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden />
+                </button>
+                {expanded && (
+                  <ul id={`sub-${to}`} className="pb-1">
+                    {children.map(({ to: ct, label: cl, icon: CIcon }) => (
+                      <li key={ct}>
+                        <NavLink
+                          to={ct}
+                          className={({ isActive }) =>
+                            `flex min-h-10 items-center gap-2.5 pr-3 pl-10 text-sm transition-colors duration-150 ${isActive ? 'bg-white/14 font-medium text-white' : 'text-wood-200 hover:bg-white/6 hover:text-white'}`
+                          }
+                        >
+                          <CIcon size={17} strokeWidth={1.8} className="shrink-0" />
+                          <span className="truncate">{cl}</span>
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
         </ul>
 
         {/* สถานะกะ: กดเปิดกะได้จากทุกหน้า */}

@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { samePhone } from '../lib/customer'
-import type { CashEntry, Customer, Item, Order, Payment, Shift, Staff, WageClear } from '../types'
+import type { AppSettings, CashEntry, Customer, Item, Order, Payment, Shift, Shop, Staff, WageClear } from '../types'
 import * as mock from './data'
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
@@ -32,6 +32,10 @@ interface Store {
   /** รอบเคลียร์ค่ามือ ใหม่สุดอยู่ท้าย */
   wageClears: WageClear[]
   clearWages: (c: Pick<WageClear, 'staffId' | 'until' | 'total' | 'keys'>) => void
+  settings: AppSettings
+  saveSettings: (s: AppSettings) => void
+  shop: Shop
+  saveShop: (s: Shop) => void
   shiftPrompt: (() => void) | null
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
   updateOrder: (id: string, patch: Partial<Order>) => void
@@ -58,6 +62,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [shifts, setShifts] = useState(mock.pastShifts)
   const [cashCategories, setCashCategories] = useState({ in: ['นำเงินเข้า'], out: ['นำเงินออก', 'ซื้อของเข้าร้าน', 'ค่าไฟ'] })
   const [wageClears, setWageClears] = useState<WageClear[]>([])
+  const [settings, saveSettings] = useState(mock.defaultSettings)
+  const [shop, saveShop] = useState(mock.defaultShop)
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const store: Store = {
@@ -97,6 +103,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     wageClears,
     clearWages: (c) => setWageClears((all) => [...all, { ...c, id: `w${Date.now()}`, date: todayISO(), at: nowMinutes() }]),
+    settings,
+    saveSettings,
+    shop,
+    saveShop,
     shiftPrompt,
     addOrder: (o) =>
       setOrders((all) => {
@@ -105,7 +115,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }),
     updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
     pay: (id, payments, tip) => {
-      const at = nowMinutes()
+      const order = orders.find((o) => o.id === id)
+      // ตั้งค่า "เวลาชำระ": booking = ไม่เกินเวลาเริ่มบริการแรกของออเดอร์
+      const firstStart = order ? Math.min(...order.guests.flatMap((g) => g.items.map((i) => i.start))) : Infinity
+      const at = settings.paymentTime === 'booking' ? Math.min(nowMinutes(), firstStart) : nowMinutes()
       setOrders((all) =>
         all.map((o) =>
           o.id === id
@@ -115,7 +128,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       )
       // เงินสดเข้าลิ้นชัก, ทิปจ่ายหมอออกจากลิ้นชักทันที (architecture 5.12)
       const cashIn = payments.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0)
-      const orderNo = orders.find((o) => o.id === id)?.orderNo ?? ''
+      const orderNo = order?.orderNo ?? ''
       const auto: CashEntry[] = []
       if (cashIn > 0) auto.push({ id: `e${Date.now()}a`, kind: 'order', category: 'บริการ', amount: cashIn, note: `#${orderNo}`, at })
       if (tip > 0) auto.push({ id: `e${Date.now()}b`, kind: 'tip', category: 'ทิปหมอ', amount: -tip, note: `ทิป #${orderNo}`, at })

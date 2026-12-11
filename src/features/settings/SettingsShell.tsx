@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+
+const seg = 'px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900'
+
+/** กรอบหน้าตั้งค่า: หัวเรื่อง + เนื้อหาเลื่อนได้ + แถบบันทึกติดล่าง */
+export function SettingsShell({ title, dirty, canSave = true, onSave, onReset, children }: { title: string; dirty: boolean; canSave?: boolean; onSave: () => void; onReset: () => void; children: ReactNode }) {
+  return (
+    <form
+      className="flex h-full min-w-0 flex-col"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (dirty && canSave) onSave()
+      }}
+    >
+      <div className="min-h-0 flex-1 overflow-auto p-5">
+        <h1 className="mb-4 text-2xl font-semibold">{title}</h1>
+        {children}
+      </div>
+      <footer className="flex items-center justify-end gap-3 border-t border-wood-100 bg-white px-5 py-3">
+        {dirty && <span className="mr-auto text-sm text-ink/70">มีการแก้ไขที่ยังไม่บันทึก</span>}
+        <Button type="button" variant="outline" disabled={!dirty} onClick={onReset}>ยกเลิกการแก้ไข</Button>
+        <Button type="submit" disabled={!dirty || !canSave}>บันทึก</Button>
+      </footer>
+    </form>
+  )
+}
+
+/** แท็บของหน้า (ปุ่มกลุ่มเลือกได้ทีละอัน) */
+export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: string }[] }) {
+  return (
+    <ToggleGroup type="single" variant="outline" spacing={0} value={value} onValueChange={(v) => v && onChange(v as T)} aria-label="หมวดตั้งค่า" className="mb-4">
+      {tabs.map((t) => <ToggleGroupItem key={t.value} value={t.value} className={seg}>{t.label}</ToggleGroupItem>)}
+    </ToggleGroup>
+  )
+}
+
+/** ตัวเลือกให้เลือกอันเดียว (2–3 ข้อ) */
+export function Choice<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
+  return (
+    <ToggleGroup type="single" variant="outline" spacing={0} value={value} onValueChange={(v) => v && onChange(v as T)} aria-label={label}>
+      {options.map((o) => <ToggleGroupItem key={o.value} value={o.value} className={seg}>{o.label}</ToggleGroupItem>)}
+    </ToggleGroup>
+  )
+}
+
+export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2.5 border-b border-wood-100 py-5 first:pt-0 last:border-0 last:pb-0">
+      <div>
+        <h2 className="font-semibold">{title}</h2>
+        {hint && <p className="text-sm text-ink/70">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export const Card = ({ children }: { children: ReactNode }) => (
+  <div className="max-w-3xl rounded-xl border border-wood-100 bg-white p-5">{children}</div>
+)

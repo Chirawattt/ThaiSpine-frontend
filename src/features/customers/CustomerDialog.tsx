@@ -19,7 +19,7 @@ import type { Customer, Gender } from '@/types'
 const NONE = 'none'
 const THIS_MONTH = new Date()
 type Form = Omit<NewCustomer, 'notes'> & { note: string }
-type Errors = Partial<Record<'nickname' | 'phone' | 'email', string>>
+type Errors = Partial<Record<'nickname' | 'phone' | 'email' | 'gender', string>>
 
 const ageFromBirthday = (iso: string) => {
   const b = parseISO(iso)
@@ -30,7 +30,7 @@ const ageFromBirthday = (iso: string) => {
 
 /** สร้างลูกค้าใหม่ (ไม่ส่ง customer) หรือแก้ไขลูกค้าเดิม */
 export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Customer; onClose: () => void; onSaved?: (id: string) => void }) {
-  const { addCustomer, updateCustomer } = useStore()
+  const { addCustomer, updateCustomer, settings } = useStore()
   const [f, setF] = useState<Form>(() => ({ ...customer, nickname: customer?.nickname ?? '', note: '' }))
   const [errors, setErrors] = useState<Errors>({})
   const extraKeys = ['firstName', 'lastName', 'birthday', 'occupation', 'email', 'taxId', 'address', 'lineId'] as const
@@ -42,6 +42,7 @@ export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Cust
   const save = () => {
     const e: Errors = {}
     if (!f.nickname.trim()) e.nickname = 'กรอกชื่อเล่น'
+    if (settings.requireGender && !f.gender) e.gender = 'เลือกเพศ (ร้านตั้งให้ต้องระบุ)'
     const digits = (f.phone ?? '').replace(/\D/g, '')
     if (f.phone?.trim() && (digits.length < 9 || digits.length > 10)) e.phone = 'เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก'
     if (f.email?.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = 'รูปแบบอีเมลไม่ถูกต้อง'
@@ -98,10 +99,11 @@ export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Cust
 
           <div className="grid gap-4 sm:grid-cols-[auto_1fr_1fr]">
             <FieldSet>
-              <FieldLegend variant="label">เพศ</FieldLegend>
+              <FieldLegend variant="label">เพศ{settings.requireGender && <span className="text-danger"> *</span>}</FieldLegend>
               <ToggleGroup type="single" variant="chip" value={f.gender ?? ''} onValueChange={(v) => set({ gender: (v || undefined) as Gender | undefined })}>
                 {(Object.keys(genderLabel) as Gender[]).map((g) => <ToggleGroupItem key={g} value={g}>{genderLabel[g]}</ToggleGroupItem>)}
               </ToggleGroup>
+              {errors.gender && <FieldError>{errors.gender}</FieldError>}
             </FieldSet>
             <PickOne id="cu-age" label="ช่วงอายุ" value={f.ageRange} options={ageRanges} onChange={(ageRange) => set({ ageRange })} />
             <PickOne id="cu-nation" label="สัญชาติ" value={f.nationality} options={nationalities} onChange={(nationality) => set({ nationality })} />
