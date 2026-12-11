@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -8,13 +9,18 @@ import { Modal } from '../../components/Modal'
 import { baht, orderTotal, paidAmount, toSatang } from '../../lib/format'
 import { methodLabel } from '../../lib/labels'
 import { useStore } from '../../mock/store'
-import type { PayMethod } from '../../types'
+import type { Order, PayMethod } from '../../types'
 
 const methods = Object.keys(methodLabel) as PayMethod[]
 
-export function PaymentModal({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-  const { orders, services, pay } = useStore()
-  const order = orders.find((o) => o.id === orderId)!
+/** จ่ายออเดอร์ที่มีอยู่ (orderId) หรือขายสินค้าใหม่ (sale) — ขายสินค้าสร้างออเดอร์ตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่ตัดสต็อก */
+export function PaymentModal({ orderId, sale, onClose }: { orderId?: string; sale?: { productId: string; qty: number }[]; onClose: () => void }) {
+  const { orders, services, products, pay, sellProducts } = useStore()
+  const draft: Order | undefined = sale && {
+    id: '', orderNo: 'ขายสินค้า', date: '', channelId: 'walkin', status: 'completed', guests: [], payments: [], tip: 0,
+    products: sale.map((l) => { const p = products.find((x) => x.id === l.productId)!; return { id: l.productId, productId: l.productId, name: p.name, qty: l.qty, price: p.price } }),
+  }
+  const order = draft ?? orders.find((o) => o.id === orderId)!
   const remaining = orderTotal(order) - paidAmount(order)
 
   const [tip, setTip] = useState('')
@@ -30,7 +36,7 @@ export function PaymentModal({ orderId, onClose }: { orderId: string; onClose: (
   const setRow = (i: number, patch: Partial<(typeof rows)[number]>) => setRows((a) => a.map((r, j) => (j === i ? { ...r, ...patch } : r)))
 
   return (
-    <Modal title={`ชำระเงิน ${order.orderNo}`} onClose={onClose} wide>
+    <Modal title={sale ? 'ชำระเงิน — ขายสินค้า' : `ชำระเงิน ${order.orderNo}`} onClose={onClose} wide>
       <div className="grid gap-6 px-5 py-4 md:grid-cols-[1fr_1.2fr]">
         <section>
           <h3 className="mb-2 text-sm font-medium text-ink/60">รายการ</h3>
@@ -43,20 +49,26 @@ export function PaymentModal({ orderId, onClose }: { orderId: string; onClose: (
                 </li>
               )),
             )}
+            {order.products?.map((l) => (
+              <li key={l.id} className="flex justify-between">
+                <span>{l.name} ×{l.qty}</span>
+                <span>฿{baht(l.qty * l.price)}</span>
+              </li>
+            ))}
           </ul>
           <dl className="mt-3 space-y-1 border-t border-wood-100 pt-3 text-sm">
             {paidAmount(order) > 0 && (
               <div className="flex justify-between text-ink/60"><dt>ชำระไปแล้ว</dt><dd>฿{baht(paidAmount(order))}</dd></div>
             )}
-            <div className="flex justify-between"><dt>ค่าบริการคงเหลือ</dt><dd>฿{baht(remaining)}</dd></div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex justify-between"><dt>{order.guests.length ? 'ค่าบริการคงเหลือ' : 'ยอดสินค้า'}</dt><dd>฿{baht(remaining)}</dd></div>
+            {order.guests.length > 0 && <div className="flex items-center justify-between gap-3">
               <dt>ทิป</dt>
               <dd><Input className="w-28 text-right" aria-label="ทิป (บาท)" inputMode="decimal" placeholder="0" value={tip} onChange={(e) => {
                   setTip(e.target.value)
                   // จ่ายช่องทางเดียว → ยอดตามทิปให้เลย
                   if (rows.length === 1) setRow(0, { amount: String((remaining + toSatang(e.target.value)) / 100) })
                 }} /></dd>
-            </div>
+            </div>}
             <div className="flex justify-between pt-1 text-lg font-semibold"><dt>ต้องชำระ</dt><dd>฿{baht(due)}</dd></div>
           </dl>
           {toSatang(tip) > 0 && <p className="mt-2 text-xs text-ink/60">ทิปจะจ่ายให้หมอจากลิ้นชักทันที</p>}
@@ -122,7 +134,10 @@ export function PaymentModal({ orderId, onClose }: { orderId: string; onClose: (
         <Button
           disabled={!ok}
           onClick={() => {
-            pay(order.id, rows.map((r) => ({ method: r.method, amount: toSatang(r.amount) })), toSatang(tip))
+            const payments = rows.map((r) => ({ method: r.method, amount: toSatang(r.amount) }))
+            const err = sale ? sellProducts(sale, payments) : (pay(order.id, payments, toSatang(tip)), null)
+            if (err) return void toast.error(err)
+            if (sale) toast.success('บันทึกการขายแล้ว')
             onClose()
           }}
         >

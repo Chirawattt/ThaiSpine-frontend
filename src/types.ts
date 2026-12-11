@@ -106,6 +106,16 @@ export interface Guest {
   items: Item[]
 }
 
+/** สินค้าที่ขายในออเดอร์ — เก็บชื่อ/ราคา ณ ตอนขาย (ใบเสร็จไม่เปลี่ยนตามราคาปัจจุบัน) */
+export interface ProductLine {
+  id: string
+  productId: string
+  name: string
+  qty: number
+  /** ราคาต่อชิ้น (สตางค์) */
+  price: number
+}
+
 export interface Payment {
   id: string
   method: PayMethod
@@ -122,7 +132,9 @@ export interface Order {
   agencyRef?: string
   phone?: string
   status: OrderStatus
+  /** ขายสินค้าอย่างเดียว = guests ว่าง + มี products */
   guests: Guest[]
+  products?: ProductLine[]
   payments: Payment[]
   tip: number
   note?: string

@@ -1,6 +1,6 @@
 import { channels, customerPackages } from '../mock/data'
 import { genderLabel } from './customer'
-import { addDays, orderItems } from './format'
+import { addDays, isSaleOnly, orderItems, productsTotal } from './format'
 import { wageDays } from './wage'
 import type { Customer, Item, Order, PayMethod, Service, Shift, Staff } from '../types'
 
@@ -50,10 +50,13 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
   const { orders, staff, services, customers, shifts, from, to, today } = input
   const inRange = orders.filter((o) => o.date >= from && o.date <= to)
   const isLive = (o: Order) => o.status !== 'cancelled' && o.status !== 'no_show'
-  const live = inRange.filter(isLive)
+  const liveAll = inRange.filter(isLive)
+  // live = ออเดอร์บริการ (มีลูกค้า); ออเดอร์ขายสินค้าอย่างเดียวนับแค่ยอดสินค้า ไม่เข้าจำนวนบิล/ลูกค้า/ช่องทาง
+  const live = liveAll.filter((o) => !isSaleOnly(o))
   const rows: ItemRow[] = live.flatMap((o) => o.guests.flatMap((g) => g.items.map((item) => ({ order: o, item, guest: g.name, customerId: g.customerId }))))
 
   const serviceRevenue = rows.reduce((s, r) => s + r.item.price, 0)
+  const productRevenue = liveAll.reduce((s, o) => s + productsTotal(o), 0)
   const tips = live.reduce((s, o) => s + o.tip, 0)
   const entries = shifts.filter((s) => s.date >= from && s.date <= to).flatMap((s) => s.entries)
   const cashIn = entries.filter((e) => e.kind === 'in').reduce((s, e) => s + e.amount, 0)
@@ -81,7 +84,7 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
 
   const perDay = daysIn(from, to).map((date) => {
     const os = live.filter((o) => o.date === date)
-    return { date, revenue: os.reduce((s, o) => s + orderItems(o).reduce((x, i) => x + i.price, 0), 0), bills: os.length }
+    return { date, revenue: os.reduce((s, o) => s + orderItems(o).reduce((x, i) => x + i.price, 0), 0) + liveAll.filter((o) => o.date === date).reduce((s, o) => s + productsTotal(o), 0), bills: os.length }
   })
   const weekdays = [0, 1, 2, 3, 4, 5, 6].map((w) => {
     const ds = perDay.filter((d) => weekday(d.date) === w)
@@ -93,9 +96,10 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
 
   return {
     serviceRevenue,
+    productRevenue,
     tips,
     cashIn,
-    revenue: serviceRevenue + tips + cashIn,
+    revenue: serviceRevenue + productRevenue + tips + cashIn,
     bills: live.length,
     pax: guestsTotal,
     byMethod,

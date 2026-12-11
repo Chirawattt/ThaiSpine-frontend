@@ -8,16 +8,17 @@ const uniq = (xs: string[]) => [...new Set(xs)]
 
 export function toRow(o: Order, staff: Staff[], services: Service[]) {
   const items = orderItems(o)
-  const start = Math.min(...items.map((i) => i.start))
+  // ออเดอร์ขายสินค้าไม่มีคิว → ใช้เวลารับเงิน
+  const start = items.length ? Math.min(...items.map((i) => i.start)) : (o.payments[0]?.at ?? 0)
   return {
     o,
     start,
     when: `${thaiDateShort(o.date)} ${hhmm(start)}`,
     names: o.guests.map((g) => g.name).join(', '),
     phone: o.phone ?? '',
-    services: uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)).join(', '),
+    services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`)].join(', '),
     therapists: uniq(items.map((i) => staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ')).join(', '),
-    channel: channels.find((c) => c.id === o.channelId)!.name + (o.agencyRef ? ` ${o.agencyRef}` : ''),
+    channel: items.length ? channels.find((c) => c.id === o.channelId)!.name + (o.agencyRef ? ` ${o.agencyRef}` : '') : '',
     methods: uniq(o.payments.map((p) => methodLabel[p.method])).join(', '),
     total: orderTotal(o),
     pay: paymentStatus(o),
@@ -38,8 +39,8 @@ export const orderColumns: Column<OrderRow>[] = [
   { key: 'names', label: 'ลูกค้า', className: 'max-w-44 truncate', sort: (r) => r.names, csv: (r) => r.names, cell: (r) => <span title={r.names}>{r.names}</span> },
   { key: 'phone', label: 'เบอร์โทร', sort: (r) => r.phone, csv: (r) => r.phone, cell: (r) => r.phone || '—' },
   { key: 'services', label: 'บริการ', className: 'max-w-48 truncate', sort: (r) => r.services, csv: (r) => r.services, cell: (r) => <span title={r.services}>{r.services}</span> },
-  { key: 'therapists', label: 'หมอนวด', className: 'max-w-36 truncate', sort: (r) => r.therapists, csv: (r) => r.therapists, cell: (r) => <span title={r.therapists}>{r.therapists}</span> },
-  { key: 'channel', label: 'ช่องทางจอง', sort: (r) => r.channel, csv: (r) => r.channel, cell: (r) => r.channel },
+  { key: 'therapists', label: 'หมอนวด', className: 'max-w-36 truncate', sort: (r) => r.therapists, csv: (r) => r.therapists, cell: (r) => <span title={r.therapists}>{r.therapists || '—'}</span> },
+  { key: 'channel', label: 'ช่องทางจอง', sort: (r) => r.channel, csv: (r) => r.channel, cell: (r) => r.channel || '—' },
   { key: 'methods', label: 'ช่องทางชำระ', sort: (r) => r.methods, csv: (r) => r.methods, cell: (r) => r.methods || '—' },
   { key: 'total', label: 'ยอด', csvLabel: 'ยอด (บาท)', right: true, className: 'font-medium', sort: (r) => r.total, csv: (r) => r.total / 100, cell: (r) => `฿${baht(r.total)}` },
   { key: 'status', label: 'สถานะ', sort: (r) => statusOrder.indexOf(r.o.status), csv: (r) => statusLabel[r.o.status],

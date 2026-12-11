@@ -53,7 +53,9 @@ interface Store {
   productGroups: ProductGroup[]
   products: Product[]
   saveProduct: (p: Product) => void
-  deleteProduct: (id: string) => void
+  deleteProduct: (id: string) => string | null
+  /** ขายสินค้าอย่างเดียว: สร้างออเดอร์ที่ชำระแล้ว + ตัดสต็อก + เงินสดเข้าลิ้นชัก — คืนข้อความถ้าทำไม่ได้ */
+  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[]) => string | null
   saveProductGroup: (g: ProductGroup) => string | null
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
@@ -174,7 +176,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     productGroups,
     products,
     saveProduct: (p) => setProducts((all) => (all.some((x) => x.id === p.id) ? all.map((x) => (x.id === p.id ? p : x)) : [...all, p])),
-    deleteProduct: (id) => setProducts((all) => all.filter((x) => x.id !== id)),
+    deleteProduct: (id) => {
+      if (orders.some((o) => o.products?.some((l) => l.productId === id))) return 'มีการขายสินค้านี้แล้ว ลบไม่ได้ — ปิดใช้งานแทน'
+      setProducts((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    sellProducts: (lines, payments) => {
+      const picked = lines.filter((l) => l.qty > 0)
+      if (!picked.length) return 'ยังไม่ได้เลือกสินค้า'
+      const found = picked.map((l) => ({ l, p: products.find((x) => x.id === l.productId) }))
+      for (const { l, p } of found) {
+        if (!p) return 'ไม่พบสินค้า'
+        if (!Number.isInteger(l.qty) || l.qty > p.stock) return `${p.name} เหลือ ${p.stock} ชิ้น`
+      }
+      const total = found.reduce((s, { l, p }) => s + l.qty * p!.price, 0)
+      if (payments.reduce((s, x) => s + x.amount, 0) !== total) return 'ยอดชำระไม่ตรงกับยอดขาย'
+      const date = todayISO()
+      const at = nowMinutes()
+      const id = Date.now()
+      const orderNo = mock.orderNoFor(date, orders.filter((o) => o.date === date).length + 1)
+      setOrders((all) => [
+        ...all,
+        {
+          id: `o${id}`, orderNo, date, channelId: 'walkin', status: 'completed', guests: [], tip: 0,
+          products: found.map(({ l, p }, i) => ({ id: `pl${id}${i}`, productId: p!.id, name: p!.name, qty: l.qty, price: p!.price })),
+          payments: payments.map((x, i) => ({ ...x, id: `p${id}${i}`, at })),
+        },
+      ])
+      setProducts((all) => all.map((p) => { const f = found.find((x) => x.p?.id === p.id); return f ? { ...p, stock: p.stock - f.l.qty } : p }))
+      const cashIn = payments.filter((x) => x.method === 'cash').reduce((s, x) => s + x.amount, 0)
+      if (cashIn > 0) setShift((s) => (s ? { ...s, entries: [...s.entries, { id: `e${id}`, kind: 'order', category: 'สินค้า', amount: cashIn, note: `#${orderNo}`, at }] } : s))
+      return null
+    },
     saveProductGroup: (g) => {
       if (!g.name.trim()) return 'ใส่ชื่อกลุ่ม'
       if (productGroups.some((x) => x.id !== g.id && x.name.trim().toLowerCase() === g.name.trim().toLowerCase())) return 'มีกลุ่มชื่อนี้แล้ว'

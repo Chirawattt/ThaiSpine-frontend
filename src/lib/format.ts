@@ -40,7 +40,10 @@ export const nowMinutes = () => {
 }
 
 export const orderItems = (o: Order) => o.guests.flatMap((g) => g.items)
-export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + i.price, 0)
+export const productsTotal = (o: Order) => (o.products ?? []).reduce((s, l) => s + l.qty * l.price, 0)
+export const orderTotal = (o: Order) => orderItems(o).reduce((s, i) => s + i.price, 0) + productsTotal(o)
+/** ออเดอร์ขายสินค้าอย่างเดียว (ไม่มีลูกค้า/คิว) */
+export const isSaleOnly = (o: Order) => o.guests.length === 0
 export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount, 0) - o.tip
 
 export function paymentStatus(o: Order): PaymentStatus {

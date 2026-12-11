@@ -1,6 +1,6 @@
 # ThaiSpine — Frontend
 
-React + Vite + TypeScript + Tailwind v4 + shadcn/ui · ระบบ POS ร้านนวด (ออกแบบ: [docs/architecture.md](docs/architecture.md), สำรวจระบบเดิม: [docs/thaihandpos-survey.md](docs/thaihandpos-survey.md))
+React + Vite + TypeScript + Tailwind v4 + shadcn/ui · ระบบ POS ร้านนวด (ออกแบบ: [docs/architecture.md](docs/architecture.md), สำรวจระบบเดิม: [docs/thaihandpos-survey.md](docs/thaihandpos-survey.md) · งานที่ยังไม่ได้ทำ: [docs/backlog.md](docs/backlog.md))
 
 ```
 npm install
@@ -17,7 +17,7 @@ npm run build
 | ชำระเงิน | `src/features/payment/PaymentModal.tsx` |
 | แคชเชียร์: กะปัจจุบัน (เงินเข้า/ออก), ปิดกะ, ประวัติกะ | `src/features/cashier/` |
 | ค่ามือ: ค้างจ่ายรายคน/รายวัน (ประกันมือ), เคลียร์เป็นรอบ, ประวัติการเคลียร์, พิมพ์/คัดลอกใบค่ามือ (ไทย/อังกฤษ) | `src/features/wages/`, `src/lib/wage.ts` |
-| ตั้งค่า: ทั่วไป (เวลาชำระ, มุมมองตารางคิว, บังคับเพศ) · ข้อมูลร้าน + เวลาเปิด/ปิด (ยังไม่ผูกกับตารางคิว) · บริการ (3 แท็บ: บริการ [กลุ่ม, ช่วงเวลา × ราคา/ต้นทุน/ค่ามือ, เปิด/ปิด, เรียงลำดับ] · บริการเสริม · สินค้า — บริการเสริม/สินค้ายังไม่ผูกกับหน้าจอง/ชำระเงิน) — แคตตาล็อกบริการอยู่ใน store ทุกหน้าอ่านจากที่เดียว | `src/features/settings/` |
+| ตั้งค่า: ทั่วไป (เวลาชำระ, มุมมองตารางคิว, บังคับเพศ) · ข้อมูลร้าน + เวลาเปิด/ปิด (ยังไม่ผูกกับตารางคิว) · บริการ (3 แท็บ: บริการ [กลุ่ม, ช่วงเวลา × ราคา/ต้นทุน/ค่ามือ, เปิด/ปิด, เรียงลำดับ] · บริการเสริม · สินค้า — บริการเสริมยังไม่ผูกกับหน้าจอง/ชำระเงิน · สินค้าขายได้จากปุ่ม "ขายสินค้า" ที่ตารางคิว: ตัดสต็อก + เงินสดเข้าลิ้นชัก + นับในรายงาน, ยังไม่มีคืนสินค้า/ยกเลิกบิลขาย) — แคตตาล็อกบริการอยู่ใน store ทุกหน้าอ่านจากที่เดียว | `src/features/settings/` |
 | รายงาน: รายรับ/เงินเข้า/ต้นทุน, บริการยอดนิยม, ช่วงเวลา, ช่องทาง, สถิติลูกค้า, ดาวน์โหลด CSV | `src/features/reports/`, `src/lib/report.ts` |
 | เข้างาน / ลำดับคิว | `src/features/attendance/AttendancePage.tsx` |
 | ประวัติออเดอร์ (เรียง/ซ่อนคอลัมน์ได้) + ดาวน์โหลด Excel (CSV) | `src/features/history/` |

@@ -87,6 +87,7 @@ export function ReportsPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           <Card head="รายรับทั้งหมด" value={money(r.revenue)} sub="ตามวันที่ใช้บริการ ไม่รวมยกเลิก/ไม่มา" tone="bg-leaf-600">
             <Line label="รายรับจากการใช้บริการ" value={money(r.serviceRevenue)} />
+            <Line label="ยอดขายสินค้า" value={money(r.productRevenue)} />
             <Line label="รายรับแคชเชียร์ (นำเงินเข้า)" value={money(r.cashIn)} />
             <Line label="ทิป" value={money(r.tips)} />
           </Card>

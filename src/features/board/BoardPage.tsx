@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -9,6 +9,7 @@ import { beds } from '../../mock/data'
 import { useStore, type MovePatch } from '../../mock/store'
 import { BookingModal, type BookingInit } from '../booking/BookingModal'
 import { PaymentModal } from '../payment/PaymentModal'
+import { SellProductsModal } from '../payment/SellProductsModal'
 import { statusDot } from '../../lib/labels'
 import { BoardGrid, type Card, type Row } from './BoardGrid'
 import { DateNav } from './DateNav'
@@ -29,6 +30,8 @@ export function BoardPage() {
   const [booking, setBooking] = useState<BookingInit | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [paying, setPaying] = useState<string | null>(null)
+  const [selling, setSelling] = useState(false)
+  const [sale, setSale] = useState<{ productId: string; qty: number }[] | null>(null)
 
   const move = (c: Card, start: number, rowId: string) => {
     const target = rowId === NONE ? null : rowId
@@ -52,7 +55,7 @@ export function BoardPage() {
     })
   }
 
-  const active = orders.filter((o) => o.date === date && o.status !== 'cancelled')
+  const active = orders.filter((o) => o.date === date && o.status !== 'cancelled' && o.guests.length > 0)
   const cards: Card[] = active.flatMap((order) =>
     order.guests.flatMap((guest) =>
       guest.items.map((item) => ({ order, guest, item, rowId: (view === 'staff' ? item.staffId : item.bedId) ?? NONE })),
@@ -107,6 +110,9 @@ export function BoardPage() {
           ))}
         </ToggleGroup>
 
+        <Button variant="outline" onClick={() => withShift(() => setSelling(true))}>
+          <ShoppingBag /> ขายสินค้า
+        </Button>
         <Button
           disabled={isPast}
           title={isPast ? 'วันที่ผ่านมาแล้วจองไม่ได้' : undefined}
@@ -140,6 +146,8 @@ export function BoardPage() {
         />
       )}
       {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
+      {selling && <SellProductsModal onClose={() => setSelling(false)} onNext={(l) => { setSelling(false); setSale(l) }} />}
+      {sale && <PaymentModal sale={sale} onClose={() => setSale(null)} />}
     </div>
   )
 }

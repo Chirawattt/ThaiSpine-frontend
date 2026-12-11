@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { baht, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
+import { baht, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '../../lib/labels'
 import { beds, cancelReasons, channels } from '../../mock/data'
 import { useStore } from '../../mock/store'
@@ -33,7 +33,7 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
               <span className="rounded-full bg-wood-100 px-2 py-0.5 text-wood-800">{statusLabel[order.status]}</span>
               <span className={`rounded-full px-2 py-0.5 ${pay === 'paid' ? 'bg-leaf-100 text-leaf-600' : 'bg-honey-100 text-honey-600'}`}>{paymentLabel[pay]}</span>
-              <span className="rounded-full border border-wood-200 px-2 py-0.5">{channel?.name}{order.agencyRef && ` ${order.agencyRef}`}</span>
+              {isSaleOnly(order) ? <span className="rounded-full border border-wood-200 px-2 py-0.5">ขายสินค้า</span> : <span className="rounded-full border border-wood-200 px-2 py-0.5">{channel?.name}{order.agencyRef && ` ${order.agencyRef}`}</span>}
             </div>
           </div>
         </header>
@@ -65,6 +65,17 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
               })}
             </section>
           ))}
+
+          {order.products && (
+            <section>
+              <h3 className="mb-2 text-sm font-medium text-ink/60">สินค้า</h3>
+              <ul className="space-y-1 rounded-lg border border-wood-100 p-3 text-sm">
+                {order.products.map((l) => (
+                  <li key={l.id} className="flex justify-between"><span>{l.name} ×{l.qty}</span><span>฿{baht(l.qty * l.price)}</span></li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <dl className="space-y-1 border-t border-wood-100 pt-3 text-sm">
             <Line label="ยอดรวม" value={`฿${baht(total)}`} strong />
