@@ -1,5 +1,44 @@
-import { baht, toSatang } from './format'
-import type { PackageKind } from '../types'
+import { baht, itemTotal, orderTotal, paidAmount, toSatang } from './format'
+import type { CustomerPackage, Item, Order, PackageKind, Redemption } from '../types'
+
+export interface RedeemPick {
+  packageId: string
+  itemId: string
+}
+
+const inScope = (p: CustomerPackage, i: Item) => !p.serviceIds || p.serviceIds.includes(i.serviceId)
+/** รายการของเจ้าของแพ็กเกจที่อยู่ในขอบเขตบริการ (ใช้แทนคนอื่นไม่ได้) */
+export const ownItems = (p: CustomerPackage, o: Order) => o.guests.filter((g) => g.customerId === p.customerId).flatMap((g) => g.items.filter((i) => inScope(p, i)).map((item) => ({ guest: g.name, item })))
+/** ยังมีสิทธิ์เหลือ และไม่หมดอายุ ณ วันใช้บริการ */
+export const packageLive = (p: CustomerPackage, date: string) => p.left > 0 && p.expiresAt >= date
+/** แพ็กเกจส่วนลด %: ลดจากรายการของเจ้าของแพ็กเกจเท่านั้น */
+export const percentOff = (p: CustomerPackage, o: Order) => Math.round((ownItems(p, o).reduce((s, x) => s + itemTotal(x.item), 0) * p.total) / 100)
+
+/**
+ * ตัดแพ็กเกจตามลำดับที่เลือก (เงิน = ตามยอด, ครั้ง = 1 ต่อรายการ, ชั่วโมง = ตามนาทีของรายการ) · รายการละหนึ่งแพ็กเกจ
+ * ครั้ง/ชั่วโมง จ่ายแค่ค่าบริการ บริการเสริมจ่ายเงินเอง · ตัวที่ใช้ไม่ได้ถูกข้าม (ผู้เรียกเทียบจำนวนเพื่อรู้)
+ */
+export function redeem(order: Order, packages: CustomerPackage[], picks: RedeemPick[]): Redemption[] {
+  let due = orderTotal(order) - paidAmount(order)
+  const left = new Map(packages.map((p) => [p.id, p.left]))
+  const done = new Set((order.redemptions ?? []).map((r) => r.itemId))
+  const out: Redemption[] = []
+  for (const { packageId, itemId } of picks) {
+    const p = packages.find((x) => x.id === packageId)
+    if (!p || p.kind === 'percent' || !packageLive(p, order.date) || done.has(itemId)) continue
+    const item = ownItems(p, order).find((x) => x.item.id === itemId)?.item
+    if (!item) continue
+    const have = left.get(p.id)!
+    const amount = Math.min(p.kind === 'cash' ? Math.min(itemTotal(item), have) : item.price, due)
+    const cut = p.kind === 'cash' ? amount : p.kind === 'times' ? 1 : item.duration
+    if (amount <= 0 || cut > have) continue
+    out.push({ id: `r${Date.now()}${out.length}`, packageId, itemId, name: p.name, amount, cut })
+    left.set(p.id, have - cut)
+    due -= amount
+    done.add(itemId)
+  }
+  return out
+}
 
 export const kindLabel: Record<PackageKind, string> = { cash: 'แทนเงินสด', times: 'จำนวนครั้ง', hours: 'ชั่วโมงบริการ', percent: 'ส่วนลด (%)' }
 

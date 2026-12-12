@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ColumnMenu, DataTable, FilterSelect } from '@/components/DataTable'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { baht, orderItems, paymentStatus, todayISO } from '@/lib/format'
+import { baht, orderItems, paymentStatus, redeemedTotal, todayISO } from '@/lib/format'
 import { paymentLabel, statusLabel } from '@/lib/labels'
 import { ALL, downloadCsv, useDataTable } from '@/lib/table'
 import { channels } from '@/mock/data'
@@ -37,7 +37,8 @@ export function HistoryPage() {
     .map((o) => toRow(o, staff, services))
   const table = useDataTable(orderColumns, rows, { storageKey: 'thaispine.history.hidden', sortKey: 'when' })
 
-  const sales = rows.filter(live).reduce((s, r) => s + r.total, 0)
+  // ยอดที่ตัดแพ็กเกจนับไปแล้วตอนขายแพ็กเกจ
+  const sales = rows.filter(live).reduce((s, r) => s + r.total - redeemedTotal(r.o), 0)
   const filtered = q !== '' || [status, pay, channel, staffId].some((v) => v !== ALL)
   const clear = () => {
     setQ('')

@@ -142,9 +142,32 @@ export interface Promotion {
 
 /** ส่วนลดโปรโมชั่นที่ใช้กับออเดอร์ — เก็บชื่อและยอดที่ลด ณ ตอนชำระ (แก้/ลบโปรทีหลังไม่กระทบออเดอร์เก่า) */
 export interface OrderDiscount {
-  promotionId: string
+  promotionId?: string
+  /** แพ็กเกจส่วนลด % ของลูกค้า (ใช้แทนโปรโมชั่น) */
+  packageId?: string
   name: string
   amount: number
+}
+
+/** ขายแพ็กเกจ (ออเดอร์ไม่มีคิว) — เก็บชื่อ/ราคา ณ ตอนขาย */
+export interface PackageSale {
+  packageId: string
+  customerId: string
+  customerName: string
+  name: string
+  price: number
+}
+
+/** ตัดแพ็กเกจจ่ายรายการบริการ — ไม่ใช่เงินใหม่ จึงแยกจาก payments */
+export interface Redemption {
+  id: string
+  packageId: string
+  itemId: string
+  name: string
+  /** มูลค่าบิลที่แพ็กเกจจ่ายแทน (สตางค์) */
+  amount: number
+  /** ที่หักจากแพ็กเกจ: สตางค์ / ครั้ง / นาที ตามประเภท */
+  cut: number
 }
 
 export interface Payment {
@@ -169,6 +192,8 @@ export interface Order {
   /** เวลาขาย (นาทีจากเที่ยงคืน) ของออเดอร์ขายสินค้า — ลด 100% ไม่มีรายการชำระให้อ่านเวลา */
   soldAt?: number
   discount?: OrderDiscount
+  packageSale?: PackageSale
+  redemptions?: Redemption[]
   payments: Payment[]
   tip: number
   note?: string
@@ -289,6 +314,10 @@ export interface CustomerPackage {
   customerId: string
   name: string
   kind: PackageKind
+  /** แผนที่ซื้อมา */
+  planId?: string
+  /** บริการที่ใช้ได้ (คัดลอกจากแผนตอนขาย) — ไม่มี = ทุกบริการ */
+  serviceIds?: string[]
   total: number
   left: number
   /** YYYY-MM-DD */

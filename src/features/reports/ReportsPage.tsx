@@ -42,13 +42,13 @@ const csvColumns: Column<CsvRow>[] = [
 ]
 
 export function ReportsPage() {
-  const { orders, staff, services: catalog, customers, shifts, shift } = useStore()
+  const { orders, staff, services: catalog, customers, customerPackages, shifts, shift } = useStore()
   const today = todayISO()
   const [range, setRange] = useState({ from: addDays(today, -6), to: today })
   const [by, setBy] = useState<'count' | 'revenue'>('count')
   const [dayMode, setDayMode] = useState<'weekday' | 'date'>('weekday')
 
-  const r = buildReport({ orders, staff, services: catalog, customers, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
+  const r = buildReport({ orders, staff, services: catalog, customers, packages: customerPackages, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
   const csvRows: CsvRow[] = r.itemRows.map((x) => ({ ...x, staff: staff.find((s) => s.id === x.item.staffId)?.nickname ?? '', name: itemName(x.item, catalog), commission: rateOf(x.item, catalog) }))
   const table = useDataTable(csvColumns, csvRows, { storageKey: 'thaispine.report.hidden', sortKey: 'date', tieKey: 'time' })
 
@@ -89,7 +89,9 @@ export function ReportsPage() {
             <Line label="รายรับจากการใช้บริการ" value={money(r.serviceRevenue)} />
             <Line label="รายรับบริการเสริม" value={money(r.addonRevenue)} />
             <Line label="ยอดขายสินค้า" value={money(r.productRevenue)} />
-            <Line label="ส่วนลดโปรโมชั่น" value={r.discountTotal ? `−${money(r.discountTotal)}` : money(0)} />
+            <Line label="ยอดขายแพ็กเกจ" value={money(r.packageRevenue)} />
+            <Line label="ส่วนลด (โปร/แพ็กเกจ)" value={r.discountTotal ? `−${money(r.discountTotal)}` : money(0)} />
+            <Line label="หักยอดตัดแพ็กเกจ (นับตอนขายแล้ว)" value={r.packageRedeemed ? `−${money(r.packageRedeemed)}` : money(0)} />
             <Line label="รายรับแคชเชียร์ (นำเงินเข้า)" value={money(r.cashIn)} />
             <Line label="ทิป" value={money(r.tips)} />
           </Card>

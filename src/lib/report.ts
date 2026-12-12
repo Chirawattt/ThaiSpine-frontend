@@ -1,8 +1,8 @@
-import { channels, customerPackages } from '../mock/data'
+import { channels } from '../mock/data'
 import { genderLabel } from './customer'
-import { addDays, addonsTotal, isSaleOnly, orderTotal, productsTotal } from './format'
+import { addDays, addonsTotal, isSaleOnly, orderTotal, productsTotal, redeemedTotal } from './format'
 import { wageDays } from './wage'
-import type { Customer, Item, Order, PayMethod, Service, Shift, Staff } from '../types'
+import type { Customer, CustomerPackage, Item, Order, PayMethod, Service, Shift, Staff } from '../types'
 
 export const FIRST_HOUR = 10
 export const LAST_HOUR = 23
@@ -44,10 +44,11 @@ const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay()
 
 /**
  * รายงานตามช่วงวันที่ — รายรับคิดตามวันใช้บริการ (ไม่รวมยกเลิก/ไม่มา) ส่วน "เงินเข้า" คิดตามยอดชำระ
- * shortcut: Payment.at เป็นนาทีไม่มีวันที่ จึงใช้วันที่ของออเดอร์แทนวันที่ชำระ; ไม่มีข้อมูลแพ็กเกจ/วอเชอร์/สินค้า/ส่วนลด/VAT จึงไม่คิด
+ * แพ็กเกจนับรายรับตอนขาย ยอดที่ตัดแพ็กเกจจึงหักออกจากรายรับ ไม่ให้นับซ้ำ
+ * shortcut: Payment.at เป็นนาทีไม่มีวันที่ จึงใช้วันที่ของออเดอร์แทนวันที่ชำระ; ไม่มีข้อมูลวอเชอร์/VAT จึงไม่คิด
  */
-export function buildReport(input: { orders: Order[]; staff: Staff[]; services: Service[]; customers: Customer[]; shifts: Shift[]; from: string; to: string; today: string }) {
-  const { orders, staff, services, customers, shifts, from, to, today } = input
+export function buildReport(input: { orders: Order[]; staff: Staff[]; services: Service[]; customers: Customer[]; packages: CustomerPackage[]; shifts: Shift[]; from: string; to: string; today: string }) {
+  const { orders, staff, services, customers, packages, shifts, from, to, today } = input
   const inRange = orders.filter((o) => o.date >= from && o.date <= to)
   const isLive = (o: Order) => o.status !== 'cancelled' && o.status !== 'no_show'
   const liveAll = inRange.filter(isLive)
@@ -59,6 +60,8 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
   const addonRevenue = rows.reduce((s, r) => s + addonsTotal(r.item), 0)
   const discountTotal = liveAll.reduce((s, o) => s + (o.discount?.amount ?? 0), 0)
   const productRevenue = liveAll.reduce((s, o) => s + productsTotal(o), 0)
+  const packageRevenue = liveAll.reduce((s, o) => s + (o.packageSale?.price ?? 0), 0)
+  const packageRedeemed = liveAll.reduce((s, o) => s + redeemedTotal(o), 0)
   const tips = live.reduce((s, o) => s + o.tip, 0)
   const entries = shifts.filter((s) => s.date >= from && s.date <= to).flatMap((s) => s.entries)
   const cashIn = entries.filter((e) => e.kind === 'in').reduce((s, e) => s + e.amount, 0)
@@ -79,14 +82,14 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
   const firstVisit = new Map<string, string>()
   for (const o of orders) if (isLive(o)) for (const g of o.guests) if (g.customerId && (!firstVisit.has(g.customerId) || o.date < firstVisit.get(g.customerId)!)) firstVisit.set(g.customerId, o.date)
   const fresh = [...named].filter((id) => firstVisit.get(id)! >= from).length
-  const hasPackage = new Set(customerPackages.filter((p) => p.left > 0 && p.expiresAt >= today).map((p) => p.customerId))
+  const hasPackage = new Set(packages.filter((p) => p.left > 0 && p.expiresAt >= today).map((p) => p.customerId))
   const person = (c: Customer | undefined, pick: (c: Customer) => string | undefined) => (c ? (pick(c) ?? NONE) : NONE)
   const people = [...[...named].map((id) => customers.find((c) => c.id === id)), ...Array<undefined>(anonymous).fill(undefined)]
   const demo = (pick: (c: Customer) => string | undefined) => tally(people, (c) => person(c, pick), (k) => k)
 
   const perDay = daysIn(from, to).map((date) => {
     const os = live.filter((o) => o.date === date)
-    return { date, revenue: liveAll.filter((o) => o.date === date).reduce((s, o) => s + orderTotal(o), 0), bills: os.length }
+    return { date, revenue: liveAll.filter((o) => o.date === date).reduce((s, o) => s + orderTotal(o) - redeemedTotal(o), 0), bills: os.length }
   })
   const weekdays = [0, 1, 2, 3, 4, 5, 6].map((w) => {
     const ds = perDay.filter((d) => weekday(d.date) === w)
@@ -101,9 +104,11 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
     addonRevenue,
     productRevenue,
     discountTotal,
+    packageRevenue,
+    packageRedeemed,
     tips,
     cashIn,
-    revenue: serviceRevenue + addonRevenue + productRevenue - discountTotal + tips + cashIn,
+    revenue: serviceRevenue + addonRevenue + productRevenue + packageRevenue - discountTotal - packageRedeemed + tips + cashIn,
     bills: live.length,
     pax: guestsTotal,
     byMethod,

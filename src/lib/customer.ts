@@ -16,7 +16,10 @@ export function customerStats(c: Customer, orders: Order[], today: string) {
     .filter((v) => v.items.length > 0)
     .sort((a, b) => b.o.date.localeCompare(a.o.date) || Math.min(...b.items.map((i) => i.start)) - Math.min(...a.items.map((i) => i.start)))
   const items = visits.flatMap((v) => v.items)
-  const spent = items.reduce((s, i) => s + itemTotal(i), 0)
+  // ยอดซื้อ = เงินที่จ่ายจริง: ส่วนที่ตัดแพ็กเกจไม่นับซ้ำ (นับตอนซื้อแพ็กเกจแล้ว)
+  const bought = orders.filter((o) => o.packageSale?.customerId === c.id && o.status !== 'cancelled')
+  const redeemed = visits.reduce((s, v) => s + (v.o.redemptions ?? []).filter((r) => v.items.some((i) => i.id === r.itemId)).reduce((x, r) => x + r.amount, 0), 0)
+  const spent = items.reduce((s, i) => s + itemTotal(i), 0) - redeemed + bought.reduce((s, o) => s + o.packageSale!.price, 0)
   const top = (key: 'staffId' | 'serviceId') =>
     [...items.reduce((m, i) => (i[key] ? m.set(i[key]!, (m.get(i[key]!) ?? 0) + 1) : m), new Map<string, number>())]
       .sort((a, b) => b[1] - a[1])
@@ -29,6 +32,6 @@ export function customerStats(c: Customer, orders: Order[], today: string) {
     topStaff: top('staffId'),
     topServices: top('serviceId'),
     /** ทุกออเดอร์ของลูกค้า รวมที่จองล่วงหน้า/ยกเลิก */
-    orders: orders.filter((o) => o.guests.some((g) => g.customerId === c.id)),
+    orders: orders.filter((o) => o.packageSale?.customerId === c.id || o.guests.some((g) => g.customerId === c.id)),
   }
 }

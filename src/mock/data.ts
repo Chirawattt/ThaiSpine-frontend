@@ -194,14 +194,14 @@ export const pastShifts: Shift[] = [
     ], closedAt: h(21), closeExpected: B(2000), closeCounted: B(2000) },
 ]
 
-// แพ็กเกจตัวอย่าง (ยังไม่มีหน้าขาย/หักแพ็กเกจ — แสดงประวัติอย่างเดียว)
+// แพ็กเกจตัวอย่างที่ลูกค้าถืออยู่
 export const customerPackages: CustomerPackage[] = [
-  { id: 'p1', customerId: 'c3', name: 'นวดไทย 10 ครั้ง', kind: 'times', total: 10, left: 6, boughtAt: addDays(TODAY, -45), expiresAt: addDays(TODAY, 135) },
+  { id: 'p1', customerId: 'c3', name: 'นวดไทย 10 ครั้ง', kind: 'times', serviceIds: ['thai'], total: 10, left: 6, boughtAt: addDays(TODAY, -45), expiresAt: addDays(TODAY, 135) },
   { id: 'p2', customerId: 'c3', name: 'บัตรเติมเงิน 3,000', kind: 'cash', total: B(3000), left: B(1200), boughtAt: addDays(TODAY, -30), expiresAt: addDays(TODAY, 150) },
-  { id: 'p3', customerId: 'c3', name: 'นวดเท้า 5 ครั้ง', kind: 'times', total: 5, left: 0, boughtAt: addDays(TODAY, -58), expiresAt: addDays(TODAY, 30) },
-  { id: 'p5', customerId: 'c3', name: 'นวดน้ำมัน 10 ชั่วโมง', kind: 'hours', total: 600, left: 240, boughtAt: addDays(TODAY, -20), expiresAt: addDays(TODAY, 160) },
+  { id: 'p3', customerId: 'c3', name: 'นวดเท้า 5 ครั้ง', kind: 'times', serviceIds: ['foot'], total: 5, left: 0, boughtAt: addDays(TODAY, -58), expiresAt: addDays(TODAY, 30) },
+  { id: 'p5', customerId: 'c3', name: 'นวดน้ำมัน 10 ชั่วโมง', kind: 'hours', serviceIds: ['oil'], total: 600, left: 240, boughtAt: addDays(TODAY, -20), expiresAt: addDays(TODAY, 160) },
   { id: 'p6', customerId: 'c3', name: 'ส่วนลดสมาชิก 10%', kind: 'percent', total: 10, left: 3, boughtAt: addDays(TODAY, -15), expiresAt: addDays(TODAY, 75) },
-  { id: 'p4', customerId: 'c1', name: 'นวดน้ำมัน 5 ครั้ง', kind: 'times', total: 5, left: 2, boughtAt: addDays(TODAY, -80), expiresAt: addDays(TODAY, -10) },
+  { id: 'p4', customerId: 'c1', name: 'นวดน้ำมัน 5 ครั้ง', kind: 'times', serviceIds: ['oil'], total: 5, left: 2, boughtAt: addDays(TODAY, -80), expiresAt: addDays(TODAY, -10) },
 ]
 
 export const packagePlans: PackagePlan[] = [

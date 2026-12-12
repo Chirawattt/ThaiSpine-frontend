@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarPlus, Pencil, Plus } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Pencil, Plus, Tag } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ColumnMenu, DataTable } from '@/components/DataTable'
@@ -9,25 +9,27 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { customerStats, fullName, genderLabel } from '@/lib/customer'
 import { baht, DAY_START, hhmm, nowMinutes, thaiDateLong, thaiDateShort, todayISO } from '@/lib/format'
 import { useDataTable } from '@/lib/table'
-import { customerPackages } from '@/mock/data'
 import { useStore } from '@/mock/store'
 import { BookingModal } from '../booking/BookingModal'
 import { OrderDrawer } from '../board/OrderDrawer'
 import { orderColumns, toRow } from '../history/orderColumns'
 import { PaymentModal } from '../payment/PaymentModal'
+import { SellPackageModal } from '../payment/SellPackageModal'
 import { CustomerDialog } from './CustomerDialog'
 import { PackageHistory } from './PackageHistory'
 
 export function CustomerDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { customers, orders, staff, services, withShift, addCustomerNote } = useStore()
+  const { customers, orders, staff, services, customerPackages, withShift, addCustomerNote } = useStore()
   const today = todayISO()
   const [editing, setEditing] = useState(false)
   const [booking, setBooking] = useState(false)
   const [note, setNote] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [paying, setPaying] = useState<string | null>(null)
+  // ขายแพ็กเกจ: {} = เลือกแผน · {planId} = ชำระเงิน
+  const [selling, setSelling] = useState<{ planId?: string } | null>(null)
   const [tab, setTab] = useState<'orders' | 'packages'>('orders')
 
   const c = customers.find((x) => x.id === id)
@@ -82,6 +84,9 @@ export function CustomerDetailPage() {
           <div className="ml-auto flex gap-2">
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil /> แก้ไขข้อมูล
+            </Button>
+            <Button variant="outline" onClick={() => withShift(() => setSelling({}))}>
+              <Tag /> ขายแพ็กเกจ
             </Button>
             <Button onClick={() => setBooking(true)}>
               <CalendarPlus /> จองคิว
@@ -176,6 +181,8 @@ export function CustomerDetailPage() {
       {booking && <BookingModal init={{ date: today, start: firstSlot, customer: c }} onClose={() => setBooking(false)} />}
       {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} onPay={(oid) => withShift(() => setPaying(oid))} />}
       {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
+      {selling && !selling.planId && <SellPackageModal customerName={c.nickname} onPick={(planId) => setSelling({ planId })} onClose={() => setSelling(null)} />}
+      {selling?.planId && <PaymentModal packageSale={{ planId: selling.planId, customerId: c.id }} onClose={() => { setSelling(null); setTab('packages') }} />}
     </div>
   )
 }
