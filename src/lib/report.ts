@@ -58,10 +58,13 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
 
   const serviceRevenue = rows.reduce((s, r) => s + r.item.price, 0)
   const addonRevenue = rows.reduce((s, r) => s + addonsTotal(r.item), 0)
-  const discountTotal = liveAll.reduce((s, o) => s + (o.discount?.amount ?? 0), 0)
+  const billDiscount = liveAll.reduce((s, o) => s + (o.discount?.amount ?? 0), 0)
   const productRevenue = liveAll.reduce((s, o) => s + productsTotal(o), 0)
   const packageRevenue = liveAll.reduce((s, o) => s + (o.packageSale?.price ?? 0), 0)
-  const packageRedeemed = liveAll.reduce((s, o) => s + redeemedTotal(o), 0)
+  const voucherRevenue = liveAll.reduce((s, o) => s + (o.voucherSale?.price ?? 0), 0)
+  // วอเชอร์แจกฟรีไม่เคยรับเงินไว้ → ยอดที่ใช้นับเป็นส่วนลด ส่วนแพ็กเกจ/วอเชอร์ที่ขายแล้วนับรายรับไปตอนขาย
+  const freeRedeemed = liveAll.reduce((s, o) => s + (o.redemptions ?? []).reduce((x, r) => x + (r.free ? r.amount : 0), 0), 0)
+  const packageRedeemed = liveAll.reduce((s, o) => s + redeemedTotal(o), 0) - freeRedeemed
   const tips = live.reduce((s, o) => s + o.tip, 0)
   const entries = shifts.filter((s) => s.date >= from && s.date <= to).flatMap((s) => s.entries)
   const cashIn = entries.filter((e) => e.kind === 'in').reduce((s, e) => s + e.amount, 0)
@@ -103,12 +106,13 @@ export function buildReport(input: { orders: Order[]; staff: Staff[]; services: 
     serviceRevenue,
     addonRevenue,
     productRevenue,
-    discountTotal,
+    discountTotal: billDiscount + freeRedeemed,
+    voucherRevenue,
     packageRevenue,
     packageRedeemed,
     tips,
     cashIn,
-    revenue: serviceRevenue + addonRevenue + productRevenue + packageRevenue - discountTotal - packageRedeemed + tips + cashIn,
+    revenue: serviceRevenue + addonRevenue + productRevenue + packageRevenue + voucherRevenue - billDiscount - freeRedeemed - packageRedeemed + tips + cashIn,
     bills: live.length,
     pax: guestsTotal,
     byMethod,

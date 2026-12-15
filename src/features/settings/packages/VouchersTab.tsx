@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
+import { List, MoreHorizontal, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { DateRangeField } from '@/components/DateRangeField'
@@ -17,6 +17,7 @@ import { useStore } from '@/mock/store'
 import type { Scope, VoucherCampaign, VoucherKind } from '@/types'
 import { Choice } from '../SettingsShell'
 import { ConfirmDelete } from '../services/ConfirmDelete'
+import { CodesDialog } from './CodesDialog'
 import { ScopeField } from './ScopeField'
 
 const GRID = 'grid grid-cols-[minmax(0,2fr)_6rem_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_7.5rem_2.5rem] items-center gap-3'
@@ -36,6 +37,7 @@ export function VouchersTab({ lead }: { lead: ReactNode }) {
   const [status, setStatus] = useState(ALL)
   const [dlg, setDlg] = useState<{ voucher?: VoucherCampaign } | null>(null)
   const [del, setDel] = useState<VoucherCampaign | null>(null)
+  const [codesOf, setCodesOf] = useState<VoucherCampaign | null>(null)
   const needle = q.trim().toLowerCase()
   const list = voucherCampaigns.filter(
     (v) => (!needle || `${v.name} ${v.prefix}`.toLowerCase().includes(needle)) && (purpose === ALL || v.purpose === purpose) && (kind === ALL || v.kind === kind) && (status === ALL || (status === 'on') === v.active),
@@ -83,6 +85,7 @@ export function VouchersTab({ lead }: { lead: ReactNode }) {
                     <Button variant="ghost" size="icon" aria-label={`เมนู ${v.name}`}><MoreHorizontal /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-44">
+                    <DropdownMenuItem onSelect={() => setCodesOf(v)}><List /> ดูโค้ด</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setDlg({ voucher: v })}><Pencil /> แก้ไข</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => { saveVoucherCampaign({ ...v, active: !v.active }); toast.success(v.active ? `ปิดใช้งาน ${v.name} แล้ว` : `เปิดใช้งาน ${v.name} แล้ว`) }}><Power /> {v.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
                     <DropdownMenuSeparator />
@@ -96,6 +99,7 @@ export function VouchersTab({ lead }: { lead: ReactNode }) {
       )}
 
       {dlg && <VoucherDialog voucher={dlg.voucher} onClose={() => setDlg(null)} />}
+      {codesOf && <CodesDialog campaign={codesOf} onClose={() => setCodesOf(null)} />}
       {del && <ConfirmDelete title={`ลบ ${del.name}?`} onConfirm={() => deleteVoucherCampaign(del.id)} onClose={() => setDel(null)} />}
     </div>
   )
@@ -103,7 +107,7 @@ export function VouchersTab({ lead }: { lead: ReactNode }) {
 
 
 function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClose: () => void }) {
-  const { voucherCampaigns, saveVoucherCampaign, serviceGroups, services, productGroups, products } = useStore()
+  const { voucherCampaigns, saveVoucherCampaign, vouchers, serviceGroups, services, productGroups, products } = useStore()
   const [name, setName] = useState(voucher?.name ?? '')
   const [purpose, setPurpose] = useState<VoucherCampaign['purpose']>(voucher?.purpose ?? 'sale')
   const [kind, setKind] = useState<VoucherKind>(voucher?.kind ?? 'cash')
@@ -120,6 +124,9 @@ function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClos
   const [tried, setTried] = useState(false)
 
   const sale = purpose === 'sale'
+  // ออกโค้ดไปแล้ว เงื่อนไขของโค้ดเปลี่ยนไม่ได้ (โค้ดเก็บสำเนาไว้) — แก้ได้แค่ชื่อ ราคาขาย วันที่ จำนวน และสถานะ
+  const issued = vouchers.filter((x) => x.campaignId === voucher?.id).length
+  const locked = issued > 0
   const svcGroups = serviceGroups.map((g) => ({ id: g.id, name: g.name, items: services.filter((s) => s.groupId === g.id && s.active) }))
   const prodGroups = productGroups.map((g) => ({ id: g.id, name: g.name, items: products.filter((p) => p.groupId === g.id && p.active) }))
   const svcIds = svc.ids.filter((id) => svcGroups.some((g) => g.items.some((s) => s.id === id)))
@@ -129,9 +136,9 @@ function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClos
     value: valueError(kind, value),
     prefix: !/^[A-Z0-9]{1,5}$/.test(prefix) ? 'ใส่ตัวอักษร A–Z หรือเลข 0–9 ความยาว 1–5 ตัว' : voucherCampaigns.some((x) => x.id !== voucher?.id && x.prefix === prefix) ? 'คำนำหน้านี้ถูกใช้แล้ว' : '',
     price: sale && (!price.trim() || !(toSatang(price) >= 0)) ? 'ใส่ราคาขายตั้งแต่ 0 ขึ้นไป' : '',
-    codes: sale ? intError(codes) : '',
+    codes: sale ? intError(codes) || (Number(codes) > 100 ? 'ไม่เกิน 100 โค้ดต่อการขาย' : '') : '',
     days: sale ? intError(days) : '',
-    quota: sale ? '' : intError(quota),
+    quota: sale ? '' : intError(quota, Math.max(1, issued)) || (Number(quota) > 1000 ? 'ไม่เกิน 1,000 สิทธิ์' : ''),
     svc: svc.mode === 'some' && !svcIds.length ? 'เลือกบริการอย่างน้อย 1 อย่าง' : '',
     prod: prod.mode === 'some' && !prodIds.length ? 'เลือกสินค้าอย่างน้อย 1 อย่าง' : '',
   }
@@ -160,10 +167,10 @@ function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClos
     toast.success(voucher ? 'บันทึกวอเชอร์แล้ว' : 'สร้างวอเชอร์แล้ว')
     onClose()
   }
-  const text = (id: string, label: string, v: string, set: (s: string) => void, err: string, extra?: { mode?: 'decimal' | 'numeric'; hint?: string }) => (
+  const text = (id: string, label: string, v: string, set: (s: string) => void, err: string, extra?: { mode?: 'decimal' | 'numeric'; hint?: string; disabled?: boolean }) => (
     <Field data-invalid={!!show(err)}>
       <FieldLabel htmlFor={id}>{label} <span className="text-danger">*</span></FieldLabel>
-      <Input id={id} inputMode={extra?.mode} value={v} onChange={(ev) => set(ev.target.value)} aria-invalid={!!show(err)} />
+      <Input id={id} inputMode={extra?.mode} disabled={extra?.disabled} value={v} onChange={(ev) => set(ev.target.value)} aria-invalid={!!show(err)} />
       {extra?.hint && !show(err) && <p className="text-sm text-ink/60">{extra.hint}</p>}
       {show(err) && <FieldError>{err}</FieldError>}
     </Field>
@@ -172,6 +179,7 @@ function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClos
   return (
     <Modal title={voucher ? `แก้ไข ${voucher.name}` : 'สร้างวอเชอร์'} onClose={onClose} wide>
       <form className="space-y-4 px-5 py-4" onSubmit={(ev) => { ev.preventDefault(); save() }}>
+        {locked && <p role="note" className="rounded-lg bg-honey-100 px-3 py-2 text-sm">ออกโค้ดไปแล้ว {issued} โค้ด — แก้ประเภท มูลค่า คำนำหน้า และขอบเขตการใช้ไม่ได้ ถ้าต้องเปลี่ยนให้สร้างวอเชอร์ใหม่</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field data-invalid={!!show(e.name)}>
             <FieldLabel htmlFor="vc-name">ชื่อวอเชอร์ <span className="text-danger">*</span></FieldLabel>
@@ -180,26 +188,26 @@ function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClos
           </Field>
           <Field>
             <FieldLabel>สำหรับ</FieldLabel>
-            <Choice label="สำหรับ" value={purpose} onChange={setPurpose} options={[{ value: 'sale', label: 'ขายให้ลูกค้า' }, { value: 'giveaway', label: 'แจกฟรี' }]} />
+            <Choice label="สำหรับ" value={purpose} onChange={(p) => !locked && setPurpose(p)} options={[{ value: 'sale', label: 'ขายให้ลูกค้า' }, { value: 'giveaway', label: 'แจกฟรี' }]} />
           </Field>
           <Field>
             <FieldLabel htmlFor="vc-kind">ประเภทวอเชอร์ <span className="text-danger">*</span></FieldLabel>
-            <Select value={kind} onValueChange={(v) => { setKind(v as VoucherKind); setValue('') }}>
+            <Select value={kind} disabled={locked} onValueChange={(v) => { setKind(v as VoucherKind); setValue('') }}>
               <SelectTrigger id="vc-kind" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{kinds.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
-          {text('vc-value', valueLabel[kind], value, setValue, e.value, { mode: 'decimal' })}
+          {text('vc-value', valueLabel[kind], value, setValue, e.value, { mode: 'decimal', disabled: locked })}
           <Field data-invalid={!!show(e.prefix)}>
             <FieldLabel htmlFor="vc-prefix">รูปแบบโค้ด (คำนำหน้า) <span className="text-danger">*</span></FieldLabel>
-            <Input id="vc-prefix" maxLength={5} value={prefix} onChange={(ev) => setPrefix(ev.target.value.toUpperCase())} aria-invalid={!!show(e.prefix)} />
-            <p className="text-sm text-ink/60">ตัวอย่างโค้ด: {prefix || 'XXXXX'}0001</p>
+            <Input id="vc-prefix" maxLength={5} disabled={locked} value={prefix} onChange={(ev) => setPrefix(ev.target.value.toUpperCase())} aria-invalid={!!show(e.prefix)} />
+            <p className="text-sm text-ink/60">ตัวอย่างโค้ด: {prefix || 'XXXXX'}7KQ2MX (สุ่ม กันเดา)</p>
             {show(e.prefix) && <FieldError>{e.prefix}</FieldError>}
           </Field>
           {sale ? (
             <>
-              {text('vc-price', 'ราคาขายต่อโค้ด (บาท)', price, setPrice, e.price, { mode: 'decimal' })}
-              {text('vc-codes', 'จำนวนโค้ดต่อการขาย', codes, setCodes, e.codes, { mode: 'numeric', hint: `ขาย 1 ครั้ง = ${Number(codes) || 0} โค้ด` })}
+              {text('vc-price', 'ราคาขาย (บาท)', price, setPrice, e.price, { mode: 'decimal', hint: `ขาย 1 ครั้ง = ${Number(codes) || 0} โค้ด ราคาโค้ดละ ฿${baht(Math.round(toSatang(price) / (Number(codes) || 1)))}` })}
+              {text('vc-codes', 'จำนวนโค้ดต่อการขาย', codes, setCodes, e.codes, { mode: 'numeric' })}
               {text('vc-days', 'ระยะเวลาใช้งาน (วัน)', days, setDays, e.days, { mode: 'numeric' })}
             </>
           ) : (
@@ -208,12 +216,14 @@ function VoucherDialog({ voucher, onClose }: { voucher?: VoucherCampaign; onClos
                 <FieldLabel>วันที่เริ่มต้น – วันที่สิ้นสุด</FieldLabel>
                 <DateRangeField from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
               </Field>
-              {text('vc-quota', 'จำนวนสิทธิ์', quota, setQuota, e.quota, { mode: 'numeric' })}
+              {text('vc-quota', 'จำนวนสิทธิ์', quota, setQuota, e.quota, { mode: 'numeric', hint: '1 สิทธิ์ = 1 โค้ด ออกให้ตอนบันทึก' })}
             </>
           )}
         </div>
-        <ScopeField label="บริการ" modes={['all', 'some', 'none']} groups={svcGroups} value={svc} onChange={setSvc} error={show(e.svc)} />
-        <ScopeField label="สินค้า" modes={['all', 'some', 'none']} groups={prodGroups} value={prod} onChange={setProd} error={show(e.prod)} />
+        <fieldset disabled={locked} className="space-y-4 disabled:opacity-60">
+          <ScopeField label="บริการ" modes={['all', 'some', 'none']} groups={svcGroups} value={svc} onChange={setSvc} error={show(e.svc)} />
+          <ScopeField label="สินค้า" modes={['all', 'some', 'none']} groups={prodGroups} value={prod} onChange={setProd} error={show(e.prod)} />
+        </fieldset>
         {svc.mode === 'none' && prod.mode === 'none' && <p role="note" className="text-sm text-danger">เลือก “ใช้ไม่ได้” ทั้งบริการและสินค้า วอเชอร์นี้จะใช้กับอะไรไม่ได้เลย</p>}
         <label className="flex items-center justify-between gap-4 rounded-lg border border-wood-100 p-3">
           <span>

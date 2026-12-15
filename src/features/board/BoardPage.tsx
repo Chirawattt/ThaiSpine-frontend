@@ -1,4 +1,4 @@
-import { Plus, ShoppingBag } from 'lucide-react'
+import { Plus, ShoppingBag, Ticket } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -10,6 +10,7 @@ import { useStore, type MovePatch } from '../../mock/store'
 import { BookingModal, type BookingInit } from '../booking/BookingModal'
 import { PaymentModal } from '../payment/PaymentModal'
 import { SellProductsModal } from '../payment/SellProductsModal'
+import { SellVoucherModal, SoldCodesModal } from '../payment/SellVoucherModal'
 import { statusDot } from '../../lib/labels'
 import { BoardGrid, type Card, type Row } from './BoardGrid'
 import { DateNav } from './DateNav'
@@ -32,6 +33,9 @@ export function BoardPage() {
   const [paying, setPaying] = useState<string | null>(null)
   const [selling, setSelling] = useState(false)
   const [sale, setSale] = useState<{ productId: string; qty: number }[] | null>(null)
+  // ขายวอเชอร์: {} = เลือก · {campaignId} = ชำระเงิน
+  const [voucher, setVoucher] = useState<{ campaignId?: string } | null>(null)
+  const [codes, setCodes] = useState<string[] | null>(null)
 
   const move = (c: Card, start: number, rowId: string) => {
     const target = rowId === NONE ? null : rowId
@@ -113,6 +117,9 @@ export function BoardPage() {
         <Button variant="outline" onClick={() => withShift(() => setSelling(true))}>
           <ShoppingBag /> ขายสินค้า
         </Button>
+        <Button variant="outline" onClick={() => withShift(() => setVoucher({}))}>
+          <Ticket /> ขายวอเชอร์
+        </Button>
         <Button
           disabled={isPast}
           title={isPast ? 'วันที่ผ่านมาแล้วจองไม่ได้' : undefined}
@@ -148,6 +155,9 @@ export function BoardPage() {
       {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
       {selling && <SellProductsModal onClose={() => setSelling(false)} onNext={(l) => { setSelling(false); setSale(l) }} />}
       {sale && <PaymentModal sale={sale} onClose={() => setSale(null)} />}
+      {voucher && !voucher.campaignId && <SellVoucherModal onPick={(campaignId) => setVoucher({ campaignId })} onClose={() => setVoucher(null)} />}
+      {voucher?.campaignId && <PaymentModal voucherSale={{ campaignId: voucher.campaignId }} onSold={setCodes} onClose={() => setVoucher(null)} />}
+      {codes && <SoldCodesModal codes={codes} onClose={() => setCodes(null)} />}
     </div>
   )
 }

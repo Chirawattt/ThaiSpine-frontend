@@ -90,8 +90,9 @@ export function ReportsPage() {
             <Line label="รายรับบริการเสริม" value={money(r.addonRevenue)} />
             <Line label="ยอดขายสินค้า" value={money(r.productRevenue)} />
             <Line label="ยอดขายแพ็กเกจ" value={money(r.packageRevenue)} />
-            <Line label="ส่วนลด (โปร/แพ็กเกจ)" value={r.discountTotal ? `−${money(r.discountTotal)}` : money(0)} />
-            <Line label="หักยอดตัดแพ็กเกจ (นับตอนขายแล้ว)" value={r.packageRedeemed ? `−${money(r.packageRedeemed)}` : money(0)} />
+            <Line label="ยอดขายวอเชอร์" value={money(r.voucherRevenue)} />
+            <Line label="ส่วนลด (โปร/แพ็กเกจ/วอเชอร์แจก)" value={r.discountTotal ? `−${money(r.discountTotal)}` : money(0)} />
+            <Line label="หักยอดตัดแพ็กเกจ/วอเชอร์ (นับตอนขายแล้ว)" value={r.packageRedeemed ? `−${money(r.packageRedeemed)}` : money(0)} />
             <Line label="รายรับแคชเชียร์ (นำเงินเข้า)" value={money(r.cashIn)} />
             <Line label="ทิป" value={money(r.tips)} />
           </Card>

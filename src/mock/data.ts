@@ -1,6 +1,7 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, VoucherCampaign } from '../types'
+import { issueVouchers } from '../lib/package'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -214,6 +215,9 @@ export const voucherCampaigns: VoucherCampaign[] = [
   { id: 'vc1', name: 'บัตรของขวัญ 500', purpose: 'sale', kind: 'cash', value: B(500), prefix: 'GIFT', services: { mode: 'all', ids: [] }, products: { mode: 'none', ids: [] }, active: true, price: B(500), codesPerSale: 1, validityDays: 90, from: '', to: '', quota: 0 },
   { id: 'vc2', name: 'คูปองต้อนรับ ลด 10%', purpose: 'giveaway', kind: 'percent', value: 10, prefix: 'WEL', services: { mode: 'all', ids: [] }, products: { mode: 'all', ids: [] }, active: true, price: 0, codesPerSale: 0, validityDays: 0, from: TODAY, to: addDays(TODAY, 60), quota: 100 },
 ]
+
+// โค้ดแจกของแคมเปญตัวอย่าง (โค้ดสุ่มใหม่ทุกครั้งที่โหลดหน้า)
+export const vouchers: Voucher[] = voucherCampaigns.filter((c) => c.purpose === 'giveaway').flatMap((c) => issueVouchers(c, c.quota, new Set(), c.from, c.to))
 
 export const defaultSettings: AppSettings = { paymentTime: 'actual', boardView: 'staff', requireGender: false }
 

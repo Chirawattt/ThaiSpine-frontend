@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,43 +8,54 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Modal } from '../../components/Modal'
 import { baht, orderTotal, paidAmount, toSatang, todayISO } from '../../lib/format'
 import { promoAmount, promoLabel, promoLive } from '../../lib/promotion'
-import { hoursText, ownItems, packageLive, percentOff, redeem, type RedeemPick } from '../../lib/package'
+import { findVoucher, hoursText, isVoucher, percentOff, redeem, targets, walletLive, type RedeemPick, type Wallet } from '../../lib/package'
 import { methodLabel } from '../../lib/labels'
 import { useStore } from '../../mock/store'
-import type { CustomerPackage, Order, PayMethod } from '../../types'
+import type { Order, PayMethod } from '../../types'
 
 const methods = Object.keys(methodLabel) as PayMethod[]
-const leftText = (p: CustomerPackage) => (p.kind === 'cash' ? `฿${baht(p.left)}` : p.kind === 'hours' ? hoursText(p.left) : `${p.left} ครั้ง`)
+const leftText = (p: Wallet) => (p.kind === 'cash' ? `฿${baht(p.left)}` : p.kind === 'hours' ? hoursText(p.left) : `${p.left} ครั้ง`)
 
-/** จ่ายออเดอร์ที่มีอยู่ (orderId) หรือขายใหม่ (sale = สินค้า, packageSale = แพ็กเกจ) — ออเดอร์ขายสร้างตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่เกิดอะไร */
-export function PaymentModal({ orderId, sale, packageSale, onClose }: { orderId?: string; sale?: { productId: string; qty: number }[]; packageSale?: { planId: string; customerId: string }; onClose: () => void }) {
-  const { orders, services, products, promotions, packagePlans, customerPackages, customers, pay, sellProducts, sellPackage } = useStore()
+/** จ่ายออเดอร์ที่มีอยู่ (orderId) หรือขายใหม่ (sale = สินค้า, packageSale = แพ็กเกจ, voucherSale = วอเชอร์) — ออเดอร์ขายสร้างตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่เกิดอะไร */
+export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, onClose }: { orderId?: string; sale?: { productId: string; qty: number }[]; packageSale?: { planId: string; customerId: string }; voucherSale?: { campaignId: string }; onSold?: (codes: string[]) => void; onClose: () => void }) {
+  const { orders, services, products, promotions, packagePlans, customerPackages, customers, vouchers, voucherCampaigns, pay, sellProducts, sellPackage, sellVoucher } = useStore()
   const blank: Order = { id: '', orderNo: '', date: '', channelId: 'walkin', status: 'completed', guests: [], payments: [], tip: 0 }
   const plan = packageSale && packagePlans.find((p) => p.id === packageSale.planId)!
+  const campaign = voucherSale && voucherCampaigns.find((c) => c.id === voucherSale.campaignId)!
   const draft: Order | undefined = sale
     ? { ...blank, orderNo: 'ขายสินค้า', products: sale.map((l) => { const p = products.find((x) => x.id === l.productId)!; return { id: l.productId, productId: l.productId, name: p.name, qty: l.qty, price: p.price } }) }
     : plan && { ...blank, orderNo: 'ขายแพ็กเกจ', packageSale: { packageId: '', customerId: packageSale.customerId, customerName: customers.find((c) => c.id === packageSale.customerId)!.nickname, name: plan.name, price: plan.price } }
-  const order = draft ?? orders.find((o) => o.id === orderId)!
+      || (campaign && { ...blank, orderNo: 'ขายวอเชอร์', voucherSale: { campaignId: campaign.id, name: campaign.name, price: campaign.price, codes: [] } })
+  const order = draft ? { ...draft, date: todayISO() } : orders.find((o) => o.id === orderId)!
   const base = orderTotal(order)
   const paid = paidAmount(order)
-  const date = order.date || todayISO()
+  const date = order.date
+  // ซื้อแพ็กเกจ/วอเชอร์ ใช้แพ็กเกจ โค้ด หรือส่วนลดไม่ได้
+  const buying = !!(packageSale || voucherSale)
 
   const [picks, setPicks] = useState<RedeemPick[]>([])
-  const used = redeem(order, customerPackages, picks)
+  // โค้ดวอเชอร์ที่กรอกในบิลนี้
+  const [codeIds, setCodeIds] = useState<string[]>([])
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState('')
+  const entered = vouchers.filter((v) => codeIds.includes(v.id))
+  const wallets: Wallet[] = [...customerPackages, ...entered]
+  const used = redeem(order, wallets, picks)
   const covered = used.reduce((s, r) => s + r.amount, 0)
   // แพ็กเกจของลูกค้าในออเดอร์ที่ยังใช้ได้
-  const mine = customerPackages.filter((p) => packageLive(p, date) && ownItems(p, order).length > 0)
+  const mine = customerPackages.filter((p) => walletLive(p, date) && targets(p, order).length > 0)
 
   // ส่วนลด (โปรโมชั่น หรือแพ็กเกจ %): ครั้งเดียวต่อออเดอร์, ไม่ใช้พร้อมตัดแพ็กเกจ, ลดต่ำกว่ายอดที่จ่ายแล้วไม่ได้, ไม่ลดราคาแพ็กเกจที่ขาย
   const [discountId, setDiscountId] = useState('')
-  const discounts = order.discount || order.redemptions?.length || used.length || packageSale ? [] : [
+  const discounts = order.discount || order.redemptions?.length || used.length || buying ? [] : [
     ...promotions.filter((p) => promoLive(p, date)).map((p) => ({ id: p.id, label: `${p.name} (${promoLabel(p)})`, amount: promoAmount(p, base) })),
     ...mine.filter((p) => p.kind === 'percent').map((p) => ({ id: p.id, label: `แพ็กเกจ ${p.name} (${p.total}% · เหลือ ${p.left} ครั้ง)`, amount: percentOff(p, order) })),
+    ...entered.filter((v) => v.kind === 'percent').map((v) => ({ id: v.id, label: `วอเชอร์ ${v.code} (${v.total}%)`, amount: percentOff(v, order) })),
   ].filter((d) => d.amount > 0 && d.amount <= base - paid)
   const chosen = discounts.find((d) => d.id === discountId)
   const discount = chosen?.amount ?? 0
   const remaining = base - discount - paid - covered
-  const balances = chosen ? [] : mine.filter((p) => p.kind !== 'percent')
+  const balances = chosen ? [] : [...mine, ...entered].filter((p) => p.kind !== 'percent')
 
   const [tip, setTip] = useState('')
   const [rows, setRows] = useState<{ method: PayMethod; amount: string }[]>([{ method: 'cash', amount: String(remaining / 100) }])
@@ -59,6 +70,38 @@ export function PaymentModal({ orderId, sale, packageSale, onClose }: { orderId?
   const setRow = (i: number, patch: Partial<(typeof rows)[number]>) => setRows((a) => a.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   // จ่ายช่องทางเดียว → ยอดตามส่วนลด/แพ็กเกจ/ทิปให้เลย
   const follow = (newDue: number) => { if (rows.length === 1) setRow(0, { amount: String(newDue / 100) }) }
+  const sumOf = (next: RedeemPick[], list: Wallet[]) => redeem(order, list, next).reduce((s, r) => s + r.amount, 0)
+
+  const addCode = () => {
+    if (!code.trim()) return
+    const v = findVoucher(code, vouchers, voucherCampaigns, order, date)
+    if (typeof v === 'string') return setCodeError(v)
+    if (codeIds.includes(v.id)) return setCodeError('ใส่โค้ดนี้แล้ว')
+    if (v.kind === 'percent') {
+      const amount = percentOff(v, order)
+      if (order.discount || order.redemptions?.length || used.length || amount <= 0 || amount > base - paid) return setCodeError('โค้ดส่วนลดใช้พร้อมส่วนลดอื่นหรือการตัดแพ็กเกจ/วอเชอร์ไม่ได้')
+      setDiscountId(v.id)
+      follow(base - amount - paid + toSatang(tip))
+    } else {
+      // ยื่นโค้ดมาคือจะใช้จ่ายบิลนี้ → ตัดรายการที่ใช้ได้ให้เลย (แตะออกได้)
+      const list = [...wallets, v]
+      const next = redeem(order, list, [...picks, ...targets(v, order).map((t) => ({ walletId: v.id, itemId: t.id }))]).map((r) => ({ walletId: (r.packageId ?? r.voucherId)!, itemId: r.itemId }))
+      setPicks(next)
+      setDiscountId('')
+      follow(base - paid - sumOf(next, list) + toSatang(tip))
+    }
+    setCodeIds((a) => [...a, v.id])
+    setCode('')
+    setCodeError('')
+  }
+  const removeCode = (id: string) => {
+    const next = picks.filter((x) => x.walletId !== id)
+    const percent = discountId === id
+    setCodeIds((a) => a.filter((x) => x !== id))
+    setPicks(next)
+    if (percent) setDiscountId('')
+    follow(base - (percent ? 0 : discount) - paid - sumOf(next, wallets) + toSatang(tip))
+  }
 
   return (
     <Modal title={draft ? `ชำระเงิน — ${order.orderNo}` : `ชำระเงิน ${order.orderNo}`} onClose={onClose} wide>
@@ -85,6 +128,12 @@ export function PaymentModal({ orderId, sale, packageSale, onClose }: { orderId?
                 <span>฿{baht(order.packageSale.price)}</span>
               </li>
             )}
+            {order.voucherSale && (
+              <li className="flex justify-between">
+                <span>วอเชอร์ {order.voucherSale.name} ({campaign!.codesPerSale} โค้ด)</span>
+                <span>฿{baht(order.voucherSale.price)}</span>
+              </li>
+            )}
             {order.products?.map((l) => (
               <li key={l.id} className="flex justify-between">
                 <span>{l.name} ×{l.qty}</span>
@@ -96,30 +145,49 @@ export function PaymentModal({ orderId, sale, packageSale, onClose }: { orderId?
             {paidAmount(order) > 0 && (
               <div className="flex justify-between text-ink/60"><dt>ชำระไปแล้ว</dt><dd>฿{baht(paidAmount(order))}</dd></div>
             )}
-            {order.discount && <div className="flex justify-between text-leaf-600"><dt>{order.discount.packageId ? 'แพ็กเกจ' : 'โปรโมชั่น'} {order.discount.name}</dt><dd>−฿{baht(order.discount.amount)}</dd></div>}
-            {balances.length > 0 && (
-              <div className="space-y-2 py-1">
-                <dt className="text-ink/70">ใช้แพ็กเกจของลูกค้า — แตะรายการที่จะตัด</dt>
-                {balances.map((p) => (
-                  <dd key={p.id}>
-                    <p className="mb-1 font-medium">{p.name} <span className="font-normal text-ink/60">· เหลือ {leftText(p)}</span></p>
-                    <ToggleGroup type="multiple" variant="chip" className="flex-wrap" aria-label={`ตัด ${p.name}`} value={used.filter((r) => r.packageId === p.id).map((r) => r.itemId)} onValueChange={(ids) => {
-                      const next = [...picks.filter((x) => x.packageId !== p.id), ...ids.map((itemId) => ({ packageId: p.id, itemId }))]
-                      setPicks(next)
-                      follow(base - paid - redeem(order, customerPackages, next).reduce((s, r) => s + r.amount, 0) + toSatang(tip))
-                    }}>
-                      {ownItems(p, order).filter(({ item }) => !order.redemptions?.some((r) => r.itemId === item.id)).map(({ guest, item }) => {
-                        const on = used.some((r) => r.packageId === p.id && r.itemId === item.id)
-                        // กดเพิ่มไม่ได้: สิทธิ์ไม่พอ ยอดครบแล้ว หรือรายการนี้ใช้แพ็กเกจอื่นอยู่
-                        const off = !on && redeem(order, customerPackages, [...picks, { packageId: p.id, itemId: item.id }]).length === used.length
-                        return <ToggleGroupItem key={item.id} value={item.id} disabled={off}>{guest}: {services.find((s) => s.id === item.serviceId)!.name} {item.duration} นาที</ToggleGroupItem>
-                      })}
-                    </ToggleGroup>
+            {order.discount && <div className="flex justify-between text-leaf-600"><dt>{order.discount.packageId ? 'แพ็กเกจ' : order.discount.voucherId ? 'วอเชอร์' : 'โปรโมชั่น'} {order.discount.name}</dt><dd>−฿{baht(order.discount.amount)}</dd></div>}
+            {!buying && (
+              <div className="space-y-1 py-1">
+                <dt><label htmlFor="pay-code" className="text-ink/70">โค้ดวอเชอร์</label></dt>
+                <dd className="flex gap-2">
+                  <Input id="pay-code" className="uppercase" autoComplete="off" value={code} onChange={(e) => { setCode(e.target.value); setCodeError('') }} onKeyDown={(e) => e.key === 'Enter' && addCode()} aria-invalid={!!codeError} />
+                  <Button type="button" variant="outline" disabled={!code.trim()} onClick={addCode}>ใช้โค้ด</Button>
+                </dd>
+                {codeError && <dd role="alert" className="text-danger">{codeError}</dd>}
+                {entered.map((v) => (
+                  <dd key={v.id} className="flex items-center justify-between gap-2">
+                    <span>{v.code} · {v.name}</span>
+                    <Button type="button" variant="ghost" size="icon" className="text-ink/50 hover:text-danger" aria-label={`เอาโค้ด ${v.code} ออก`} onClick={() => removeCode(v.id)}><X /></Button>
                   </dd>
                 ))}
               </div>
             )}
-            {used.map((r) => <div key={r.id} className="flex justify-between text-leaf-600"><dt>ตัดแพ็กเกจ {r.name}</dt><dd>−฿{baht(r.amount)}</dd></div>)}
+            {balances.length > 0 && (
+              <div className="space-y-2 py-1">
+                <dt className="text-ink/70">ใช้แพ็กเกจ / วอเชอร์ — แตะรายการที่จะตัด</dt>
+                {balances.map((p) => {
+                  const label = isVoucher(p) ? p.code : p.name
+                  return (
+                    <dd key={p.id}>
+                      <p className="mb-1 font-medium">{label} <span className="font-normal text-ink/60">· เหลือ {leftText(p)}</span></p>
+                      <ToggleGroup type="multiple" variant="chip" className="flex-wrap" aria-label={`ตัด ${label}`} value={used.filter((r) => (r.packageId ?? r.voucherId) === p.id).map((r) => r.itemId)} onValueChange={(ids) => {
+                        const next = [...picks.filter((x) => x.walletId !== p.id), ...ids.map((itemId) => ({ walletId: p.id, itemId }))]
+                        setPicks(next)
+                        follow(base - paid - sumOf(next, wallets) + toSatang(tip))
+                      }}>
+                        {targets(p, order).filter((t) => !order.redemptions?.some((r) => r.itemId === t.id)).map((t) => {
+                          const on = used.some((r) => (r.packageId ?? r.voucherId) === p.id && r.itemId === t.id)
+                          // กดเพิ่มไม่ได้: สิทธิ์ไม่พอ ยอดครบแล้ว หรือรายการนี้ใช้กระเป๋าอื่นอยู่
+                          const off = !on && redeem(order, wallets, [...picks, { walletId: p.id, itemId: t.id }]).length === used.length
+                          return <ToggleGroupItem key={t.id} value={t.id} disabled={off}>{t.item ? `${t.guest}: ${services.find((s) => s.id === t.item!.serviceId)!.name} ${t.item.duration} นาที` : `${t.product!.name} ×${t.product!.qty}`}</ToggleGroupItem>
+                        })}
+                      </ToggleGroup>
+                    </dd>
+                  )
+                })}
+              </div>
+            )}
+            {used.map((r) => <div key={r.id} className="flex justify-between text-leaf-600"><dt>ตัด{r.voucherId ? 'วอเชอร์' : 'แพ็กเกจ'} {r.name}</dt><dd>−฿{baht(r.amount)}</dd></div>)}
             {discounts.length > 0 && (
               <div className="space-y-1.5 py-1">
                 <dt className="text-ink/70">ส่วนลด</dt>
@@ -134,7 +202,7 @@ export function PaymentModal({ orderId, sale, packageSale, onClose }: { orderId?
               </div>
             )}
             {discount > 0 && <div className="flex justify-between text-leaf-600"><dt>ส่วนลด</dt><dd>−฿{baht(discount)}</dd></div>}
-            <div className="flex justify-between"><dt>{order.guests.length ? 'ค่าบริการคงเหลือ' : order.packageSale ? 'ราคาแพ็กเกจ' : 'ยอดสินค้า'}</dt><dd>฿{baht(remaining)}</dd></div>
+            <div className="flex justify-between"><dt>{order.guests.length ? 'ค่าบริการคงเหลือ' : order.packageSale ? 'ราคาแพ็กเกจ' : order.voucherSale ? 'ราคาวอเชอร์' : 'ยอดสินค้า'}</dt><dd>฿{baht(remaining)}</dd></div>
             {order.guests.length > 0 && <div className="flex items-center justify-between gap-3">
               <dt>ทิป</dt>
               <dd><Input className="w-28 text-right" aria-label="ทิป (บาท)" inputMode="decimal" placeholder="0" value={tip} onChange={(e) => {
@@ -208,17 +276,21 @@ export function PaymentModal({ orderId, sale, packageSale, onClose }: { orderId?
           disabled={!ok}
           onClick={() => {
             const payments = rows.map((r) => ({ method: r.method, amount: toSatang(r.amount) }))
-            const err = sale
-              ? sellProducts(sale, payments, chosen?.id)
-              : packageSale
-                ? sellPackage(packageSale.planId, packageSale.customerId, payments)
-                : pay(order.id, payments, toSatang(tip), { discountId: chosen?.id, picks: used.map((r) => ({ packageId: r.packageId, itemId: r.itemId })) })
+            const use = { discountId: chosen?.id, picks: used.map((r) => ({ walletId: (r.packageId ?? r.voucherId)!, itemId: r.itemId })) }
+            let err: string | null = null
+            if (voucherSale) {
+              const res = sellVoucher(voucherSale.campaignId, payments)
+              if ('error' in res) err = res.error
+              else onSold?.(res.codes)
+            } else if (sale) err = sellProducts(sale, payments, use)
+            else if (packageSale) err = sellPackage(packageSale.planId, packageSale.customerId, payments)
+            else err = pay(order.id, payments, toSatang(tip), use)
             if (err) return void toast.error(err)
             if (draft) toast.success('บันทึกการขายแล้ว')
             onClose()
           }}
         >
-          {due === 0 && covered > 0 ? 'ยืนยันตัดแพ็กเกจ' : `ยืนยันรับเงิน ฿${baht(due)}`}
+          {due === 0 && covered > 0 ? 'ยืนยันตัดยอด' : `ยืนยันรับเงิน ฿${baht(due)}`}
         </Button>
       </footer>
     </Modal>

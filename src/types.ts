@@ -143,8 +143,9 @@ export interface Promotion {
 /** ส่วนลดโปรโมชั่นที่ใช้กับออเดอร์ — เก็บชื่อและยอดที่ลด ณ ตอนชำระ (แก้/ลบโปรทีหลังไม่กระทบออเดอร์เก่า) */
 export interface OrderDiscount {
   promotionId?: string
-  /** แพ็กเกจส่วนลด % ของลูกค้า (ใช้แทนโปรโมชั่น) */
+  /** แพ็กเกจ/วอเชอร์ส่วนลด % (ใช้แทนโปรโมชั่น) */
   packageId?: string
+  voucherId?: string
   name: string
   amount: number
 }
@@ -158,16 +159,46 @@ export interface PackageSale {
   price: number
 }
 
-/** ตัดแพ็กเกจจ่ายรายการบริการ — ไม่ใช่เงินใหม่ จึงแยกจาก payments */
+/** ตัดแพ็กเกจ/วอเชอร์จ่ายรายการในบิล — ไม่ใช่เงินใหม่ จึงแยกจาก payments */
 export interface Redemption {
   id: string
-  packageId: string
+  packageId?: string
+  voucherId?: string
+  /** วอเชอร์แจกฟรี: รายงานนับเป็นส่วนลด ไม่ใช่เงินที่รับไว้ก่อน */
+  free?: boolean
   itemId: string
   name: string
   /** มูลค่าบิลที่แพ็กเกจจ่ายแทน (สตางค์) */
   amount: number
   /** ที่หักจากแพ็กเกจ: สตางค์ / ครั้ง / นาที ตามประเภท */
   cut: number
+}
+
+/** ขายวอเชอร์ (ออเดอร์ไม่มีคิว) — price = ราคาต่อการขาย 1 ครั้ง */
+export interface VoucherSale {
+  campaignId: string
+  name: string
+  price: number
+  codes: string[]
+}
+
+/** โค้ดวอเชอร์ 1 ใบ (ใครถือก็ใช้ได้) — เงื่อนไขคัดลอกจากแคมเปญตอนออกโค้ด; left: cash = สตางค์, times = ครั้ง, percent = 1 */
+export interface Voucher {
+  id: string
+  campaignId: string
+  code: string
+  name: string
+  kind: VoucherKind
+  total: number
+  left: number
+  /** YYYY-MM-DD ช่วงที่ใช้ได้ */
+  startsAt: string
+  expiresAt: string
+  /** โค้ดแจกฟรี */
+  free?: boolean
+  /** ไม่มี = ใช้ได้ทั้งหมด, [] = ใช้ไม่ได้ */
+  serviceIds?: string[]
+  productIds?: string[]
 }
 
 export interface Payment {
@@ -193,6 +224,7 @@ export interface Order {
   soldAt?: number
   discount?: OrderDiscount
   packageSale?: PackageSale
+  voucherSale?: VoucherSale
   redemptions?: Redemption[]
   payments: Payment[]
   tip: number

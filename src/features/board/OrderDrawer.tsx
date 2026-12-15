@@ -36,7 +36,7 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
               <span className="rounded-full bg-wood-100 px-2 py-0.5 text-wood-800">{statusLabel[order.status]}</span>
               <span className={`rounded-full px-2 py-0.5 ${pay === 'paid' ? 'bg-leaf-100 text-leaf-600' : 'bg-honey-100 text-honey-600'}`}>{paymentLabel[pay]}</span>
-              {isSaleOnly(order) ? <span className="rounded-full border border-wood-200 px-2 py-0.5">{order.packageSale ? 'ขายแพ็กเกจ' : 'ขายสินค้า'}</span> : <span className="rounded-full border border-wood-200 px-2 py-0.5">{channel?.name}{order.agencyRef && ` ${order.agencyRef}`}</span>}
+              {isSaleOnly(order) ? <span className="rounded-full border border-wood-200 px-2 py-0.5">{order.packageSale ? 'ขายแพ็กเกจ' : order.voucherSale ? 'ขายวอเชอร์' : 'ขายสินค้า'}</span> : <span className="rounded-full border border-wood-200 px-2 py-0.5">{channel?.name}{order.agencyRef && ` ${order.agencyRef}`}</span>}
             </div>
           </div>
         </header>
@@ -96,6 +96,16 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
             </section>
           )}
 
+          {order.voucherSale && (
+            <section>
+              <h3 className="mb-2 text-sm font-medium text-ink/60">วอเชอร์</h3>
+              <div className="rounded-lg border border-wood-100 p-3 text-sm">
+                <div className="flex justify-between"><span>{order.voucherSale.name}</span><span>฿{baht(order.voucherSale.price)}</span></div>
+                <p className="mt-1 font-medium tracking-wider break-all select-all">{order.voucherSale.codes.join(', ')}</p>
+              </div>
+            </section>
+          )}
+
           {order.products && (
             <section>
               <h3 className="mb-2 text-sm font-medium text-ink/60">สินค้า</h3>
@@ -108,10 +118,10 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
           )}
 
           <dl className="space-y-1 border-t border-wood-100 pt-3 text-sm">
-            {order.discount && <Line label={`${order.discount.packageId ? 'แพ็กเกจ' : 'โปรโมชั่น'} ${order.discount.name}`} value={`−฿${baht(order.discount.amount)}`} />}
+            {order.discount && <Line label={`${order.discount.packageId ? 'แพ็กเกจ' : order.discount.voucherId ? 'วอเชอร์' : 'โปรโมชั่น'} ${order.discount.name}`} value={`−฿${baht(order.discount.amount)}`} />}
             <Line label="ยอดรวม" value={`฿${baht(total)}`} strong />
             {order.redemptions?.map((r) => (
-              <Line key={r.id} label={`ตัดแพ็กเกจ ${r.name}`} value={`฿${baht(r.amount)}`} />
+              <Line key={r.id} label={`ตัด${r.voucherId ? 'วอเชอร์' : 'แพ็กเกจ'} ${r.name}`} value={`฿${baht(r.amount)}`} />
             ))}
             {order.payments.map((p) => (
               <Line key={p.id} label={`รับ${methodLabel[p.method]} ${hhmm(p.at)}`} value={`฿${baht(p.amount)}`} />

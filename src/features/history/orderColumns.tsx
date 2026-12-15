@@ -16,10 +16,14 @@ export function toRow(o: Order, staff: Staff[], services: Service[]) {
     when: `${thaiDateShort(o.date)} ${hhmm(start)}`,
     names: o.packageSale?.customerName ?? o.guests.map((g) => g.name).join(', '),
     phone: o.phone ?? '',
-    services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...uniq(items.flatMap((i) => (i.addons ?? []).map((a) => `+${a.name}`))), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`), ...(o.packageSale ? [`แพ็กเกจ ${o.packageSale.name}`] : [])].join(', '),
+    services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...uniq(items.flatMap((i) => (i.addons ?? []).map((a) => `+${a.name}`))), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`), ...(o.packageSale ? [`แพ็กเกจ ${o.packageSale.name}`] : []), ...(o.voucherSale ? [`วอเชอร์ ${o.voucherSale.name}`] : [])].join(', '),
     therapists: uniq(items.map((i) => staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ')).join(', '),
     channel: items.length ? channels.find((c) => c.id === o.channelId)!.name + (o.agencyRef ? ` ${o.agencyRef}` : '') : '',
-    methods: uniq([...(o.redemptions || o.discount?.packageId ? ['แพ็กเกจ'] : []), ...o.payments.map((p) => methodLabel[p.method])]).join(', '),
+    methods: uniq([
+      ...(o.redemptions?.some((r) => r.packageId) || o.discount?.packageId ? ['แพ็กเกจ'] : []),
+      ...(o.redemptions?.some((r) => r.voucherId) || o.discount?.voucherId ? ['วอเชอร์'] : []),
+      ...o.payments.map((p) => methodLabel[p.method]),
+    ]).join(', '),
     total: orderTotal(o),
     pay: paymentStatus(o),
   }

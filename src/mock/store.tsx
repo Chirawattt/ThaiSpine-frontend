@@ -4,13 +4,15 @@ import { addDays, canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTota
 import { drawerCash } from '../lib/cashier'
 import { promoAmount, promoLive } from '../lib/promotion'
 import { samePhone } from '../lib/customer'
-import { percentOff, packageLive, redeem, type RedeemPick } from '../lib/package'
-import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, VoucherCampaign, WageClear, CustomerPackage } from '../types'
+import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
+import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
+/** discountId = โปรโมชั่น หรือแพ็กเกจ/โค้ดส่วนลด % (ครั้งเดียวต่อออเดอร์) · picks = ตัดรายการไหนจากแพ็กเกจ/โค้ด (ใช้พร้อมส่วนลดไม่ได้) */
+type WalletUse = { discountId?: string; picks?: RedeemPick[] }
 export type NewCustomer = Omit<Customer, 'id' | 'memberCode' | 'createdAt'>
 export type NewCash = Pick<CashEntry, 'category' | 'note'> & { amount: number }
 export type MovePatch = Partial<Pick<Item, 'start' | 'staffId' | 'bedId' | 'isRequest'>>
@@ -59,8 +61,12 @@ interface Store {
   savePackagePlan: (p: PackagePlan) => void
   deletePackagePlan: (id: string) => string | null
   voucherCampaigns: VoucherCampaign[]
+  /** แคมเปญแจก: ออกโค้ดให้ครบจำนวนสิทธิ์ตอนบันทึก */
   saveVoucherCampaign: (v: VoucherCampaign) => void
-  deleteVoucherCampaign: (id: string) => void
+  deleteVoucherCampaign: (id: string) => string | null
+  vouchers: Voucher[]
+  /** ขายวอเชอร์: ออกโค้ด + ออเดอร์ขายที่ชำระแล้ว + เงินสดเข้าลิ้นชัก */
+  sellVoucher: (campaignId: string, payments: NewPayment[]) => { codes: string[] } | { error: string }
   savePromotion: (p: Promotion) => void
   deletePromotion: (id: string) => void
   addons: Addon[]
@@ -71,14 +77,13 @@ interface Store {
   saveProduct: (p: Product) => void
   deleteProduct: (id: string) => string | null
   /** ขายสินค้าอย่างเดียว: สร้างออเดอร์ที่ชำระแล้ว + ตัดสต็อก + เงินสดเข้าลิ้นชัก — คืนข้อความถ้าทำไม่ได้ */
-  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[], promotionId?: string) => string | null
+  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[], use?: WalletUse) => string | null
   saveProductGroup: (g: ProductGroup) => string | null
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
   updateOrder: (id: string, patch: Partial<Order>) => void
-  /** discountId = โปรโมชั่นหรือแพ็กเกจส่วนลด % (ครั้งเดียวต่อออเดอร์) · picks = ตัดแพ็กเกจรายการไหน (ใช้พร้อมส่วนลดไม่ได้) */
-  pay: (id: string, payments: NewPayment[], tip: number, use?: { discountId?: string; picks?: RedeemPick[] }) => string | null
+  pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
   openShift: (counted: number, note: string) => void
   /** ทำ fn ถ้ากะเปิดอยู่ ไม่งั้นเปิดหน้าต่างเปิดกะก่อน แล้วค่อยทำ */
@@ -112,6 +117,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [packagePlans, setPlans] = useState(mock.packagePlans)
   const [voucherCampaigns, setCampaigns] = useState(mock.voucherCampaigns)
   const [customerPackages, setCustomerPackages] = useState(mock.customerPackages)
+  const [vouchers, setVouchers] = useState(mock.vouchers)
   const [productGroups, setProductGroups] = useState(mock.productGroups)
   const [products, setProducts] = useState(mock.products)
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
@@ -128,6 +134,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ])
     const cashIn = payments.filter((x) => x.method === 'cash').reduce((s, x) => s + x.amount, 0)
     if (cashIn > 0) setShift((s) => (s ? { ...s, entries: [...s.entries, { id: `e${id}s`, kind: 'order', category, amount: cashIn, note: `#${orderNo}`, at }] } : s))
+  }
+
+  // ปิดแคมเปญ = โค้ดของแคมเปญนั้นใช้ไม่ได้
+  const activeVouchers = () => vouchers.filter((v) => voucherCampaigns.find((c) => c.id === v.campaignId)?.active)
+
+  /** ตรวจซ้ำฝั่ง store ว่าใช้แพ็กเกจ/โค้ด/ส่วนลดนี้กับบิลนี้ได้จริง */
+  const applyUse = (order: Order, use: WalletUse) => {
+    const wallets = [...customerPackages, ...activeVouchers()]
+    const picks = use.picks ?? []
+    const used = redeem(order, wallets, picks)
+    if (used.length !== picks.length) return { error: 'ตัดแพ็กเกจ/วอเชอร์ไม่ได้ ตรวจยอดคงเหลือหรือวันหมดอายุ' }
+    let discount: Order['discount']
+    if (use.discountId) {
+      const base = orderTotal(order)
+      const promo = promotions.find((p) => p.id === use.discountId && promoLive(p, order.date))
+      const card = wallets.find((w) => w.id === use.discountId && w.kind === 'percent' && walletLive(w, order.date))
+      const amount = promo ? promoAmount(promo, base) : card ? percentOff(card, order) : 0
+      if (order.discount || order.redemptions?.length || picks.length || amount <= 0 || amount > base - paidAmount(order)) return { error: 'ใช้ส่วนลดนี้ไม่ได้' }
+      discount = promo ? { promotionId: promo.id, name: promo.name, amount } : isVoucher(card!) ? { voucherId: card.id, name: `${card.name} (${card.code})`, amount } : { packageId: card!.id, name: card!.name, amount }
+    }
+    return { used, discount }
+  }
+
+  // หักยอดในจังหวะเดียวกับบันทึกการชำระ (ส่วนลด % หัก 1 สิทธิ์)
+  const consume = (used: Redemption[], discount: Order['discount']) => {
+    const after = <T extends { id: string; left: number }>(w: T) => {
+      const cut = used.filter((r) => (r.packageId ?? r.voucherId) === w.id).reduce((s, r) => s + r.cut, (discount?.packageId ?? discount?.voucherId) === w.id ? 1 : 0)
+      return cut ? { ...w, left: w.left - cut } : w
+    }
+    setCustomerPackages((all) => all.map(after))
+    setVouchers((all) => all.map(after))
   }
 
   const store: Store = {
@@ -236,8 +273,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null
     },
     voucherCampaigns,
-    saveVoucherCampaign: (v) => setCampaigns((all) => upsert(all, v)),
-    deleteVoucherCampaign: (id) => setCampaigns((all) => all.filter((x) => x.id !== id)),
+    saveVoucherCampaign: (c) => {
+      setCampaigns((all) => upsert(all, c))
+      if (c.purpose !== 'giveaway') return
+      const issued = vouchers.filter((v) => v.campaignId === c.id).length
+      const more = issueVouchers(c, Math.max(0, c.quota - issued), new Set(vouchers.map((v) => v.code)), c.from, c.to)
+      // เลื่อนช่วงวันของแคมเปญ = โค้ดที่แจกไปแล้วเลื่อนตาม
+      setVouchers((all) => [...all.map((v) => (v.campaignId === c.id ? { ...v, startsAt: c.from, expiresAt: c.to } : v)), ...more])
+    },
+    deleteVoucherCampaign: (id) => {
+      const mine = vouchers.filter((v) => v.campaignId === id)
+      const sold = voucherCampaigns.find((c) => c.id === id)?.purpose === 'sale' && mine.length > 0
+      if (sold || mine.some((v) => v.left < (v.kind === 'percent' ? 1 : v.total))) return 'มีโค้ดที่ขายหรือใช้ไปแล้ว ลบไม่ได้ — ปิดใช้งานแทน'
+      setCampaigns((all) => all.filter((x) => x.id !== id))
+      setVouchers((all) => all.filter((v) => v.campaignId !== id))
+      return null
+    },
+    vouchers,
+    sellVoucher: (campaignId, payments) => {
+      const c = voucherCampaigns.find((x) => x.id === campaignId && x.active && x.purpose === 'sale')
+      if (!c) return { error: 'วอเชอร์นี้ไม่เปิดขาย' }
+      payments = payments.filter((x) => x.amount > 0)
+      if (payments.reduce((s, x) => s + x.amount, 0) !== c.price) return { error: 'ยอดชำระไม่ตรงกับราคาวอเชอร์' }
+      const today = todayISO()
+      const issued = issueVouchers(c, c.codesPerSale, new Set(vouchers.map((v) => v.code)), today, addDays(today, c.validityDays))
+      const codes = issued.map((v) => v.code)
+      setVouchers((all) => [...all, ...issued])
+      createSale({ voucherSale: { campaignId, name: c.name, price: c.price, codes } }, payments, 'วอเชอร์')
+      return { codes }
+    },
     promotions,
     savePromotion: (p) => setPromotions((all) => (all.some((x) => x.id === p.id) ? all.map((x) => (x.id === p.id ? p : x)) : [...all, p])),
     // ออเดอร์เก่าเก็บชื่อ/ยอดส่วนลดไว้เอง ลบโปรไม่กระทบ
@@ -253,7 +317,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setProducts((all) => all.filter((x) => x.id !== id))
       return null
     },
-    sellProducts: (lines, payments, promotionId) => {
+    sellProducts: (lines, payments, use = {}) => {
       const picked = lines.filter((l) => l.qty > 0)
       if (!picked.length) return 'ยังไม่ได้เลือกสินค้า'
       const found = picked.map((l) => ({ l, p: products.find((x) => x.id === l.productId) }))
@@ -261,14 +325,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!p) return 'ไม่พบสินค้า'
         if (!Number.isInteger(l.qty) || l.qty > p.stock) return `${p.name} เหลือ ${p.stock} ชิ้น`
       }
-      const gross = found.reduce((s, { l, p }) => s + l.qty * p!.price, 0)
-      const date = todayISO()
-      const promo = promotions.find((p) => p.id === promotionId && promoLive(p, date))
-      const discount = promo ? { promotionId: promo.id, name: promo.name, amount: promoAmount(promo, gross) } : undefined
-      payments = payments.filter((x) => x.amount > 0)
-      if (payments.reduce((s, x) => s + x.amount, 0) !== gross - (discount?.amount ?? 0)) return 'ยอดชำระไม่ตรงกับยอดขาย'
       const sold = found.map(({ l, p }) => ({ id: `pl${Date.now()}${p!.id}`, productId: p!.id, name: p!.name, qty: l.qty, price: p!.price }))
-      createSale({ discount, products: sold }, payments, 'สินค้า')
+      const draft: Order = { id: '', orderNo: '', date: todayISO(), channelId: 'walkin', status: 'completed', guests: [], products: sold, payments: [], tip: 0 }
+      const applied = applyUse(draft, use)
+      if ('error' in applied) return applied.error!
+      const { used, discount } = applied
+      payments = payments.filter((x) => x.amount > 0)
+      if (payments.reduce((s, x) => s + x.amount, 0) !== orderTotal({ ...draft, discount }) - used.reduce((s, r) => s + r.amount, 0)) return 'ยอดชำระไม่ตรงกับยอดขาย'
+      createSale({ discount, redemptions: used.length ? used : undefined, products: sold }, payments, 'สินค้า')
+      consume(used, discount)
       setProducts((all) => all.map((p) => { const f = found.find((x) => x.p?.id === p.id); return f ? { ...p, stock: p.stock - f.l.qty } : p }))
       return null
     },
@@ -302,29 +367,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     pay: (id, payments, tip, use = {}) => {
       const order = orders.find((o) => o.id === id)
       if (!order) return 'ไม่พบออเดอร์'
-      const picks = use.picks ?? []
-      const used = redeem(order, customerPackages, picks)
-      if (used.length !== picks.length) return 'ตัดแพ็กเกจไม่ได้ ตรวจยอดคงเหลือหรือวันหมดอายุ'
-      let discount: Order['discount']
-      if (use.discountId) {
-        const base = orderTotal(order)
-        const promo = promotions.find((p) => p.id === use.discountId && promoLive(p, order.date))
-        const card = customerPackages.find((p) => p.id === use.discountId && p.kind === 'percent' && packageLive(p, order.date))
-        const amount = promo ? promoAmount(promo, base) : card ? percentOff(card, order) : 0
-        if (order.discount || order.redemptions?.length || picks.length || amount <= 0 || amount > base - paidAmount(order)) return 'ใช้ส่วนลดนี้ไม่ได้'
-        discount = promo ? { promotionId: promo.id, name: promo.name, amount } : { packageId: card!.id, name: card!.name, amount }
-      }
+      const applied = applyUse(order, use)
+      if ('error' in applied) return applied.error!
+      const { used, discount } = applied
       payments = payments.filter((p) => p.amount > 0)
       // ตั้งค่า "เวลาชำระ": booking = ไม่เกินเวลาเริ่มบริการแรกของออเดอร์
       const firstStart = Math.min(...order.guests.flatMap((g) => g.items.map((i) => i.start)))
       const at = settings.paymentTime === 'booking' ? Math.min(nowMinutes(), firstStart) : nowMinutes()
-      // หักยอดแพ็กเกจในจังหวะเดียวกับบันทึกการชำระ (ส่วนลด % หัก 1 สิทธิ์)
-      setCustomerPackages((all) =>
-        all.map((p) => {
-          const cut = used.filter((r) => r.packageId === p.id).reduce((s, r) => s + r.cut, discount?.packageId === p.id ? 1 : 0)
-          return cut ? { ...p, left: p.left - cut } : p
-        }),
-      )
+      consume(used, discount)
       setOrders((all) =>
         all.map((o) =>
           o.id === id
