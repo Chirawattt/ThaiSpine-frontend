@@ -50,14 +50,16 @@ try {
   assert.equal(typeof find(cash.code, { ...cash, serviceIds: [], productIds: [] }), 'string', 'ไม่มีรายการในขอบเขต')
 
   // ค่ามือหมอ: ประกันมือ + ค่ารีเควส + วันทำงาน/บริการที่ทำได้
-  const { wageDays } = await server.ssrLoadModule('/src/lib/wage.ts')
+  const { wageDays, rateOf, rateKey } = await server.ssrLoadModule('/src/lib/wage.ts')
   const { worksOn, canDo, weekdayOf } = await server.ssrLoadModule('/src/lib/staff.ts')
   const services = [{ id: 'thai', variants: [{ duration: 60, commission: 12000 }, { duration: 90, commission: 18000 }] }]
   const types = [{ id: 'reg', name: 'ประจำ', requestFee: 5000, guarantee: 40000 }, { id: 'day', name: 'รายวัน', requestFee: 0, guarantee: 0 }]
   const doc = (typeId) => ({ id: 'd1', nickname: 'x', typeId, working: false, queuePos: null, workDays: [0, 1, 2, 3, 4], active: true })
   const sv = (id, duration, isRequest) => ({ id, serviceId: 'thai', duration, price: 40000, start: 600, staffId: 'd1', bedId: null, isRequest })
   const jobs = (...items) => [{ id: 'o1', date: '2026-12-14', status: 'completed', payments: [], tip: 0, guests: [{ id: 'g', name: 'a', items }] }]
-  const day = (typeId, ...items) => wageDays(jobs(...items), doc(typeId), services, types)[0]
+  const day = (typeId, ...items) => wageDays(jobs(...items), doc(typeId), services, types, all)[0]
+  const all = { mode: 'all', rates: {} }
+  const day2 = (mode, rates, ...items) => wageDays(jobs(...items), doc('reg'), services, types, { mode, rates })[0]
   const w1 = day('reg', sv('a', 60, false))
   assert.deepEqual([w1.commission, w1.topup, w1.requestFee, w1.payable], [12000, 28000, 0, 40000], 'ค่ามือไม่ถึงประกัน = เติมให้ถึง')
   const w2 = day('reg', sv('a', 60, true))
@@ -65,7 +67,17 @@ try {
   const w3 = day('reg', sv('a', 90, true), sv('b', 90, true), sv('c', 90, true), sv('d', 90, false))
   assert.deepEqual([w3.topup, w3.requestFee, w3.payable], [0, 15000, 87000], 'ค่ามือเกินประกัน: ไม่เติม + ค่ารีเควสต่อครั้ง')
   assert.equal(day('day', sv('a', 60, true)).payable, 12000, 'ประเภทรายวัน: ไม่มีประกัน ไม่มีค่ารีเควส')
-  assert.equal(wageDays(jobs(sv('a', 60, false)), doc('gone'), services, types)[0].payable, 12000, 'ประเภทหาไม่เจอ = ไม่มีประกัน (ไม่พัง)')
+  assert.equal(wageDays(jobs(sv('a', 60, false)), doc('gone'), services, types, all)[0].payable, 12000, 'ประเภทหาไม่เจอ = ไม่มีประกัน (ไม่พัง)')
+  // ค่ามือตามประเภท/รายคน: ค่าที่ตั้งไว้ชนะค่าของบริการ ไม่มี = ใช้ค่าของบริการ; โหมดอื่นไม่อ่านค่าของโหมดที่ไม่ใช้
+  const one = sv('a', 60, false)
+  const rates = { [rateKey('thai', 60, 'reg')]: 15000, [rateKey('thai', 60, 'd1')]: 9000 }
+  const staffList = [doc('reg')]
+  assert.equal(rateOf(one, services, { rules: { mode: 'all', rates }, staff: staffList }), 12000, 'โหมดเท่ากัน: ไม่สน rates')
+  assert.equal(rateOf(one, services, { rules: { mode: 'type', rates }, staff: staffList }), 15000, 'ตามประเภท')
+  assert.equal(rateOf(sv('a', 90, false), services, { rules: { mode: 'type', rates }, staff: staffList }), 18000, 'ไม่ได้ตั้ง = ค่าของบริการ')
+  assert.equal(rateOf(one, services, { rules: { mode: 'staff', rates }, staff: staffList }), 9000, 'รายคน')
+  assert.equal(rateOf({ ...one, staffId: null }, services, { rules: { mode: 'staff', rates }, staff: staffList }), 12000, 'ยังไม่ระบุหมอ = ค่าของบริการ')
+  assert.equal(day2('type', rates, one).commission, 15000, 'wageDays ใช้ค่ามือตามประเภท')
   assert.equal(weekdayOf('2026-12-14'), 0, 'จันทร์ = 0')
   assert.equal(weekdayOf('2026-12-20'), 6, 'อาทิตย์ = 6')
   assert.equal(worksOn(doc('reg'), '2026-12-18'), true)

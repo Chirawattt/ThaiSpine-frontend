@@ -6,7 +6,7 @@ import { promoAmount, promoLive } from '../lib/promotion'
 import { samePhone } from '../lib/customer'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { AppSettings, CommissionRules, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -88,6 +88,9 @@ interface Store {
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
   staffTypes: StaffType[]
+  commissionRules: CommissionRules
+  /** บันทึกหน้า "ค่ามือหมอนวด": กติกา + ค่ามือตั้งต้นของแต่ละช่วงเวลา (คีย์ `บริการ|นาที`) */
+  saveCommission: (rules: CommissionRules, base: Record<string, number>) => void
   /** เพิ่ม/แก้หมอ (id เดิม = แก้) — คืนข้อความเหตุผลถ้าบันทึกไม่ได้ */
   saveStaff: (s: Staff) => string | null
   /** ลบได้เฉพาะหมอที่ไม่มีประวัติงานเลย ไม่งั้นให้ย้ายไปพักงาน */
@@ -115,6 +118,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState(mock.orders)
   const [staff, setStaff] = useState(mock.staff)
   const [staffTypes, setStaffTypes] = useState(mock.staffTypes)
+  const [commissionRules, setCommissionRules] = useState<CommissionRules>({ mode: 'all', rates: {} })
   const [customers, setCustomers] = useState(mock.customers)
   const [shift, setShift] = useState<Shift | null>(null)
   const [shifts, setShifts] = useState(mock.pastShifts)
@@ -435,6 +439,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
     staffTypes,
+    commissionRules,
+    saveCommission: (rules, base) => {
+      setCommissionRules(rules)
+      setServices((all) => all.map((s) => ({ ...s, variants: s.variants.map((v) => ({ ...v, commission: base[`${s.id}|${v.duration}`] ?? v.commission })) })))
+    },
     saveStaff: (s) => {
       const old = staff.find((x) => x.id === s.id)
       if (!s.nickname.trim()) return 'กรอกชื่อเล่น'

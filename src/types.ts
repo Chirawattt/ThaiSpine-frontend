@@ -51,6 +51,15 @@ export interface ServiceVariant {
   commission: number
 }
 
+/** ค่ามือคิดแบบไหน: เท่ากันทุกคน (ใช้ค่ามือในบริการ) / ตามประเภทหมอ / รายคน */
+export type CommissionMode = 'all' | 'type' | 'staff'
+
+/** rates: คีย์ `บริการ|นาที|รหัสประเภทหรือหมอ` → ค่ามือ (สตางค์); ไม่มีคีย์ = ใช้ค่ามือของบริการ. เก็บของทั้งสองแบบไว้ สลับโหมดแล้วค่าไม่หาย */
+export interface CommissionRules {
+  mode: CommissionMode
+  rates: Record<string, number>
+}
+
 export interface ServiceGroup {
   id: string
   name: string

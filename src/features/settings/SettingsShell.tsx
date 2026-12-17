@@ -5,7 +5,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 const seg = 'px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900'
 
 /** กรอบหน้าตั้งค่า: หัวเรื่อง + เนื้อหาเลื่อนได้ + แถบบันทึกติดล่าง */
-export function SettingsShell({ title, dirty, canSave = true, onSave, onReset, children }: { title: string; dirty: boolean; canSave?: boolean; onSave: () => void; onReset: () => void; children: ReactNode }) {
+export function SettingsShell({ title, lead, dirty, canSave = true, onSave, onReset, children }: { title?: string; lead?: ReactNode; dirty: boolean; canSave?: boolean; onSave: () => void; onReset: () => void; children: ReactNode }) {
   return (
     <form
       className="flex h-full min-w-0 flex-col"
@@ -15,7 +15,8 @@ export function SettingsShell({ title, dirty, canSave = true, onSave, onReset, c
       }}
     >
       <div className="min-h-0 flex-1 overflow-auto p-5">
-        <h1 className="mb-4 text-2xl font-semibold">{title}</h1>
+        {title && <h1 className="mb-4 text-2xl font-semibold">{title}</h1>}
+        {lead}
         {children}
       </div>
       <footer className="flex items-center justify-end gap-3 border-t border-wood-100 bg-white px-5 py-3">

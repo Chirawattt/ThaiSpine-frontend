@@ -20,7 +20,7 @@ const panel = 'rounded-xl border border-wood-100 bg-white p-4 lg:h-full lg:overf
 const hours = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} ชม.`
 
 export function WagesPage() {
-  const { orders, staff, staffTypes, services, wageClears, clearWages } = useStore()
+  const { orders, staff, staffTypes, commissionRules, services, wageClears, clearWages } = useStore()
   const today = todayISO()
   const [tab, setTab] = useState<'pending' | 'history'>('pending')
   const [until, setUntil] = useState(today)
@@ -33,7 +33,7 @@ export function WagesPage() {
   const clearOf = new Map(wageClears.flatMap((c) => c.keys.map((k) => [k, c] as const)))
   const pending = tab === 'pending'
   const rows = staff.map((s) => {
-    const days = wageDays(orders, s, services, staffTypes).filter((d) =>
+    const days = wageDays(orders, s, services, staffTypes, commissionRules).filter((d) =>
       pending ? d.date <= until && !clearOf.has(d.key) : d.date >= range.from && d.date <= range.to && clearOf.has(d.key),
     )
     return { s, days, total: days.reduce((sum, d) => sum + d.payable, 0) }
@@ -147,7 +147,7 @@ export function WagesPage() {
                               {i.addons?.map((a) => <span key={a.id} className="ml-1 text-ink/60">+ {a.name}</span>)}
                               {i.isRequest && <span className="ml-2 rounded-full bg-honey-100 px-1.5 text-xs text-honey-500">รีเควส</span>}
                             </span>
-                            <span className="tabular-nums">{baht(rateOf(i, services))}</span>
+                            <span className="tabular-nums">{baht(rateOf(i, services, { rules: commissionRules, staff }))}</span>
                           </li>
                         ))}
                       </ul>
