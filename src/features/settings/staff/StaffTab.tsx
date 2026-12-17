@@ -14,6 +14,8 @@ import { StaffDialog } from './StaffDialog'
 import { StaffTypeDialog } from './StaffTypeDialog'
 
 const INACTIVE = '__inactive'
+// ชื่อ | วันทำงาน | บริการที่ทำได้ | ติดต่อ | เมนู — จอแคบเหลือ ชื่อ + เมนู (รายละเอียดย้ายไปบรรทัดล่าง)
+const GRID = 'grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_2.5rem]'
 
 // จ.–ศ. / ทุกวัน / จ. พ. ส. (วันติดกันตั้งแต่ 3 วันย่อเป็นช่วง)
 function daysText(days: number[]) {
@@ -45,14 +47,31 @@ export function StaffTab({ lead }: { lead: ReactNode }) {
     else toast.success(s.active ? `ย้าย ${s.nickname} ไปพักงานแล้ว` : `เรียก ${s.nickname} กลับมาทำงานแล้ว`)
   }
 
-  const skillText = (s: Staff) => (!s.serviceIds ? 'ทำได้ทุกบริการ' : `ทำได้ ${s.serviceIds.filter((id) => services.some((x) => x.id === id)).length} บริการ`)
+  const skillText = (s: Staff) => {
+    if (!s.serviceIds) return 'ทุกบริการ'
+    const names = services.filter((x) => s.serviceIds!.includes(x.id)).map((x) => x.name)
+    return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') || '–'
+  }
+  const skillTitle = (s: Staff) => (s.serviceIds ? services.filter((x) => s.serviceIds!.includes(x.id)).map((x) => x.name).join(', ') : 'ทำได้ทุกบริการ')
 
   const row = (s: Staff) => (
-    <li key={s.id} className={`flex items-center gap-3 rounded-xl border border-wood-100 bg-white px-3 py-2.5 ${s.active ? '' : 'bg-wood-50/60 text-ink/70'}`}>
-      <StaffAvatar name={s.nickname} photo={s.photo} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{s.nickname}{fullName(s) && <span className="ml-2 font-normal text-ink/60">{fullName(s)}</span>}</span>
-        <span className="block truncate text-sm text-ink/60">{daysText(s.workDays)} · {skillText(s)}{s.phone && ` · ${s.phone}`}</span>
+    <li key={s.id} className={`${GRID} border-t border-wood-100 px-4 py-2.5 ${s.active ? '' : 'text-ink/70'}`}>
+      <span className="flex min-w-0 items-center gap-3">
+        <StaffAvatar name={s.nickname} photo={s.photo} />
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{s.nickname}</span>
+          <span className="block truncate text-sm text-ink/60">{fullName(s)}<span className="md:hidden">{fullName(s) && ' · '}{daysText(s.workDays)} · {skillText(s)}</span></span>
+        </span>
+      </span>
+      <span className="hidden text-sm md:block">{daysText(s.workDays)}</span>
+      <span className="hidden truncate text-sm md:block" title={skillTitle(s)}>{skillText(s)}</span>
+      <span className="hidden min-w-0 text-sm md:block">
+        {s.phone || s.email ? (
+          <>
+            {s.phone && <span className="block truncate">{s.phone}</span>}
+            {s.email && <span className="block truncate text-ink/60">{s.email}</span>}
+          </>
+        ) : <span className="text-ink/50">–</span>}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -68,13 +87,15 @@ export function StaffTab({ lead }: { lead: ReactNode }) {
     </li>
   )
 
-  const section = (id: string, title: string, list: Staff[], opts: { sub?: string; menu?: React.ReactNode; empty?: string }) => {
+  // การ์ดต่อประเภท: แถบหัว (ชื่อ + ตัวเลขของประเภท + เมนู) แล้วแถวหมอเรียงต่อกันในการ์ดเดียวกัน
+  const section = (id: string, title: string, list: Staff[], opts: { facts?: string[]; menu?: React.ReactNode; empty?: string; muted?: boolean }) => {
     const expanded = isOpen(id)
     return (
-      <section key={id} className="rounded-xl bg-white/60 p-3" aria-label={title}>
-        <div className="flex items-center gap-2">
-          <h2 className="font-semibold">{title} <span className="font-normal text-ink/60">({list.length} คน)</span></h2>
-          {opts.sub && <span className="text-sm text-ink/60">{opts.sub}</span>}
+      <section key={id} aria-label={title} className={`overflow-hidden rounded-xl border bg-white shadow-sm ${opts.muted ? 'border-dashed border-wood-200' : 'border-wood-200'}`}>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 ${opts.muted ? 'bg-wood-50/50' : 'bg-wood-50'}`}>
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <span className="rounded-full bg-wood-100 px-2.5 py-0.5 text-sm text-wood-900">{list.length} คน</span>
+          {opts.facts?.map((f) => <span key={f} className="rounded-full border border-wood-200 bg-white px-2.5 py-0.5 text-sm text-ink/80">{f}</span>)}
           <span className="ml-auto flex items-center">
             {opts.menu}
             <Button variant="ghost" size="icon" aria-expanded={expanded} aria-label={`${expanded ? 'พับ' : 'กาง'}กลุ่ม ${title}`} onClick={() => setOpen((o) => ({ ...o, [id]: !expanded }))}>
@@ -82,7 +103,17 @@ export function StaffTab({ lead }: { lead: ReactNode }) {
             </Button>
           </span>
         </div>
-        {expanded && (list.length ? <ul className="mt-2 space-y-2">{list.map(row)}</ul> : <p className="mt-2 px-1 text-sm text-ink/60">{opts.empty ?? 'ยังไม่มีหมอในกลุ่มนี้'}</p>)}
+        {expanded &&
+          (list.length ? (
+            <>
+              <div className={`${GRID} border-t border-wood-100 px-4 py-1.5 text-sm text-ink/70 max-md:hidden`} aria-hidden>
+                <span>ชื่อ</span><span>วันทำงาน</span><span>บริการที่ทำได้</span><span>ติดต่อ</span><span />
+              </div>
+              <ul>{list.map(row)}</ul>
+            </>
+          ) : (
+            <p className="border-t border-wood-100 px-4 py-3 text-sm text-ink/60">{opts.empty ?? 'ยังไม่มีหมอในกลุ่มนี้'}</p>
+          ))}
       </section>
     )
   }
@@ -108,10 +139,10 @@ export function StaffTab({ lead }: { lead: ReactNode }) {
         </DropdownMenu>
       </header>
 
-      <div className="max-w-4xl space-y-3">
+      <div className="space-y-5">
         {staffTypes.map((t) =>
           section(t.id, t.name, staff.filter((s) => s.active && s.typeId === t.id && match(s)), {
-            sub: `ประกันมือ ฿${baht(t.guarantee)}/วัน · ค่ารีเควส ฿${baht(t.requestFee)}/ครั้ง`,
+            facts: [`ประกันมือ ฿${baht(t.guarantee)}/วัน`, `ค่ารีเควส ฿${baht(t.requestFee)}/ครั้ง`],
             menu: (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -127,7 +158,7 @@ export function StaffTab({ lead }: { lead: ReactNode }) {
             ),
           }),
         )}
-        {section(INACTIVE, 'หมอนวดพักงานหรือเลิกจ้าง', staff.filter((s) => !s.active && match(s)), { empty: 'ไม่มีหมอที่พักงานหรือเลิกจ้าง' })}
+        {section(INACTIVE, 'หมอนวดพักงานหรือเลิกจ้าง', staff.filter((s) => !s.active && match(s)), { empty: 'ไม่มีหมอที่พักงานหรือเลิกจ้าง', muted: true })}
       </div>
 
       {staffDlg && <StaffDialog staff={staffDlg.staff} typeId={staffDlg.typeId} onClose={() => setStaffDlg(null)} />}
