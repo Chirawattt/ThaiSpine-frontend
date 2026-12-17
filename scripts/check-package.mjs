@@ -85,7 +85,18 @@ try {
   assert.equal(worksOn({ ...doc('reg'), active: false }, '2026-12-18'), false, 'พักงาน')
   assert.equal(canDo(doc('reg'), 'thai'), true, 'ไม่จำกัด = ทำได้ทุกบริการ')
   assert.equal(canDo({ ...doc('reg'), serviceIds: ['foot'] }, 'thai'), false)
-  console.log('package + voucher + wage rules ok')
+  // เตียง: ใช้งานได้ต่อเมื่อ เตียง ห้อง ชั้น เปิดครบ
+  const { bedLive, placeOf } = await server.ssrLoadModule('/src/lib/room.ts')
+  const fl = [{ id: 'f', name: 'ชั้น 1', active: true }]
+  const rm = [{ id: 'r', floorId: 'f', name: 'ห้อง A', active: true }]
+  const bd = { id: 'b', roomId: 'r', name: 'A1', active: true }
+  assert.equal(bedLive(bd, rm, fl), true)
+  assert.equal(bedLive({ ...bd, active: false }, rm, fl), false, 'เตียงปิด')
+  assert.equal(bedLive(bd, [{ ...rm[0], active: false }], fl), false, 'ห้องปิด')
+  assert.equal(bedLive(bd, rm, [{ ...fl[0], active: false }]), false, 'ชั้นปิด')
+  assert.equal(bedLive({ ...bd, roomId: 'x' }, rm, fl), false, 'ไม่พบห้อง')
+  assert.equal(placeOf(bd, rm, fl), 'ห้อง A · ชั้น 1')
+  console.log('package + voucher + wage + room rules ok')
 } finally {
   await server.close()
 }

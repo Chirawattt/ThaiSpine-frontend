@@ -6,13 +6,13 @@ import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { DAY_START, hhmm, isISODate, nowMinutes, paymentStatus, todayISO } from '../../lib/format'
 import { typeName } from '../../lib/staff'
-import { beds } from '../../mock/data'
 import { useStore, type MovePatch } from '../../mock/store'
 import { BookingModal, type BookingInit } from '../booking/BookingModal'
 import { PaymentModal } from '../payment/PaymentModal'
 import { SellProductsModal } from '../payment/SellProductsModal'
 import { SellVoucherModal, SoldCodesModal } from '../payment/SellVoucherModal'
 import { statusDot } from '../../lib/labels'
+import { bedLive, placeOf } from '../../lib/room'
 import { BoardGrid, type Card, type Row } from './BoardGrid'
 import { DateNav } from './DateNav'
 import { OrderDrawer } from './OrderDrawer'
@@ -20,7 +20,7 @@ import { OrderDrawer } from './OrderDrawer'
 const NONE = '__none'
 
 export function BoardPage() {
-  const { orders, staff, staffTypes, staffOnDate, withShift, moveItem, settings } = useStore()
+  const { orders, staff, staffTypes, beds, rooms, floors, bedsOnDate, staffOnDate, withShift, moveItem, settings } = useStore()
   // วันที่อยู่ใน URL (?date=YYYY-MM-DD) → รีเฟรช/แชร์ลิงก์แล้วยังเป็นวันเดิม
   const [params, setParams] = useSearchParams()
   const today = todayISO()
@@ -76,7 +76,7 @@ export function BoardPage() {
           // วันนี้: แสดงคนที่ยังไม่เข้างานไว้ท้ายตาราง (จางลง)
           ...(isToday ? staff.filter((s) => !s.working && (s.active || cards.some((c) => c.item.staffId === s.id))).map((s) => ({ id: s.id, title: s.nickname, sub: 'ยังไม่เข้างาน', dim: true, avatar: { name: s.nickname, photo: s.photo } })) : []),
         ]
-      : [{ id: NONE, title: 'ยังไม่ระบุเตียง', sub: unassigned ? `${unassigned} รายการ` : 'ไม่มีรายการค้าง' }, ...beds.map((b) => ({ id: b.id, title: b.name, sub: b.room }))]
+      : [{ id: NONE, title: 'ยังไม่ระบุเตียง', sub: unassigned ? `${unassigned} รายการ` : 'ไม่มีรายการค้าง' }, ...bedsOnDate(date).map((b) => ({ id: b.id, title: b.name, sub: placeOf(b, rooms, floors), accent: rooms.find((r) => r.id === b.roomId)?.color || undefined, dim: !bedLive(b, rooms, floors) }))]
 
   const counts = {
     booked: active.filter((o) => o.status === 'booked').length,

@@ -35,11 +35,33 @@ export interface Staff {
   active: boolean
 }
 
-export interface Bed {
+export interface Floor {
   id: string
   name: string
-  room: string
+  active: boolean
+}
+
+export interface Room {
+  id: string
+  floorId: string
+  name: string
+  /** รหัสย่อห้อง */
+  code: string
+  /** สีป้ายห้อง (hex) ว่าง = ไม่ใส่สี */
+  color: string
+  /** ห้องส่วนตัว — ตอนนี้แสดงป้ายเฉยๆ ยังไม่มีกฎการจองที่อ่านค่านี้ */
+  private: boolean
+  active: boolean
+}
+
+export interface Bed {
+  id: string
+  roomId: string
+  name: string
+  /** รหัสย่อเตียง */
+  code: string
   kind: ResourceKind
+  active: boolean
 }
 
 export interface ServiceVariant {

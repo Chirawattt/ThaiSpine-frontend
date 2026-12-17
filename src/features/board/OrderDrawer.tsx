@@ -7,14 +7,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { baht, canEditAddons, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '../../lib/labels'
-import { beds, cancelReasons, channels } from '../../mock/data'
+import { cancelReasons, channels } from '../../mock/data'
 import { useStore } from '../../mock/store'
 import type { Item } from '../../types'
 import { addonsFor, toItemAddons } from '../../lib/addon'
 import { AddonPicker } from '../booking/AddonPicker'
 
 export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onClose: () => void; onPay: (id: string) => void }) {
-  const { orders, staff, services, addons, updateOrder, setItemAddons } = useStore()
+  const { orders, staff, beds, services, addons, updateOrder, setItemAddons } = useStore()
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const order = orders.find((o) => o.id === orderId)
@@ -184,13 +184,12 @@ const startSlots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => 
 
 // ทางเลือกแทนการลากการ์ด (WCAG 2.5.7): ย้ายด้วยการเลือกจากรายการ
 function MoveForm({ orderId, date, item }: { orderId: string; date: string; item: Item }) {
-  const { staffFor, moveItem, services } = useStore()
+  const { staffFor, bedsFor, moveItem } = useStore()
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState(item.start)
   const [staffId, setStaffId] = useState(item.staffId ?? NONE)
   const [bedId, setBedId] = useState(item.bedId ?? NONE)
   const [error, setError] = useState('')
-  const svc = services.find((s) => s.id === item.serviceId)!
 
   if (!open)
     return (
@@ -227,7 +226,7 @@ function MoveForm({ orderId, date, item }: { orderId: string; date: string; item
             <SelectTrigger id={`mv-bed-${item.id}`} className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>ยังไม่ระบุ</SelectItem>
-              {beds.filter((b) => svc.bedKinds.includes(b.kind)).map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+              {bedsFor(item.serviceId, item.bedId).map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </Field>

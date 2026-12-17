@@ -12,7 +12,8 @@ import { addonsFor, toItemAddons, type AddonSelection } from '../../lib/addon'
 import { AddonPicker } from './AddonPicker'
 import { Modal } from '../../components/Modal'
 import { baht, DAY_END, DAY_START, hhmm } from '../../lib/format'
-import { beds, channels } from '../../mock/data'
+import { channels } from '../../mock/data'
+import { placeOf } from '../../lib/room'
 import { useStore } from '../../mock/store'
 
 export interface BookingInit {
@@ -41,7 +42,7 @@ const NONE = 'none'
 const slots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => DAY_START + i * 15)
 
 export function BookingModal({ init, onClose }: { init: BookingInit; onClose: () => void }) {
-  const { staffFor, isFree, addOrder, customers, services, serviceGroups, addons } = useStore()
+  const { staffFor, bedsFor, rooms, floors, isFree, addOrder, customers, services, serviceGroups, addons } = useStore()
   const [channelId, setChannelId] = useState('walkin')
   const [agencyRef, setAgencyRef] = useState('')
   const [phone, setPhone] = useState(init.customer?.phone ?? '')
@@ -69,8 +70,9 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
         if (svc && next.staffId && !queue.some((s) => s.id === next.staffId)) next = { ...next, staffId: null, isRequest: false }
         // เลือกบริการแล้วเติมหมอตามคิว + เตียงว่างให้อัตโนมัติ (แก้ได้)
         if (svc && next.staffId === null) next.staffId = queue.find((s) => free('staffId', s.id, gi, next))?.id ?? null
-        if (svc && (next.bedId === null || !svc.bedKinds.includes(beds.find((b) => b.id === next.bedId)!.kind)))
-          next.bedId = beds.find((b) => svc.bedKinds.includes(b.kind) && free('bedId', b.id, gi, next))?.id ?? null
+        const bedChoices = bedsFor(next.serviceId)
+        if (svc && (next.bedId === null || !bedChoices.some((b) => b.id === next.bedId)))
+          next.bedId = bedChoices.find((b) => free('bedId', b.id, gi, next))?.id ?? null
         return next
       }),
     )
@@ -199,13 +201,12 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
                       <SelectTrigger id={`bk-bed-${gi}`} className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value={NONE}>ยังไม่ระบุเตียง</SelectItem>
-                        {beds
-                          .filter((b) => !svc || svc.bedKinds.includes(b.kind))
+                        {bedsFor(g.serviceId, g.bedId)
                           .map((b) => {
                             const ok = free('bedId', b.id, gi)
                             return (
                               <SelectItem key={b.id} value={b.id} disabled={!ok && b.id !== g.bedId}>
-                                {b.name} {b.room}{ok ? '' : ' (ไม่ว่าง)'}
+                                {b.name} {placeOf(b, rooms, floors)}{ok ? '' : ' (ไม่ว่าง)'}
                               </SelectItem>
                             )
                           })}

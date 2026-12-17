@@ -25,6 +25,8 @@ export interface Row {
   queuePos?: number | null
   avatar?: { name: string; photo?: string }
   dim?: boolean
+  /** สีป้ายหน้าชื่อแถว (สีห้องของเตียง) */
+  accent?: string
 }
 
 export interface Card {
@@ -125,7 +127,10 @@ export function BoardGrid({
             <div className="sticky left-0 z-10 flex shrink-0 items-center gap-2.5 border-r border-wood-200 bg-white px-3" style={{ width: LABEL_W, height: ROW_H }}>
               {row.avatar && <StaffAvatar name={row.avatar.name} photo={row.avatar.photo} queuePos={row.queuePos} />}
               <div className="min-w-0">
-                <div className="truncate font-medium">{row.title}</div>
+                <div className="flex items-center gap-1.5 truncate font-medium">
+                  {row.accent && <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.accent }} aria-hidden />}
+                  <span className="truncate">{row.title}</span>
+                </div>
                 {row.sub && <div className="truncate text-xs text-ink/55">{row.sub}</div>}
               </div>
             </div>

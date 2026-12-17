@@ -4,9 +4,10 @@ import { addDays, canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTota
 import { drawerCash } from '../lib/cashier'
 import { promoAmount, promoLive } from '../lib/promotion'
 import { samePhone } from '../lib/customer'
+import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, CommissionRules, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { AppSettings, Bed, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -87,6 +88,20 @@ interface Store {
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
+  floors: Floor[]
+  rooms: Room[]
+  beds: Bed[]
+  /** แถวเตียงบนตารางคิววันนั้น: เตียงที่ใช้งานได้ + เตียงที่ปิดไปแล้วแต่วันนั้นยังมีคิว (คิวไม่หาย) */
+  bedsOnDate: (date: string) => Bed[]
+  /** เตียง/เก้าอี้ที่เลือกให้บริการนี้ได้: ใช้งานได้ + ชนิดตรงกับบริการ (keepId = ที่เลือกอยู่ ไม่ตัดทิ้ง) */
+  bedsFor: (serviceId: string, keepId?: string | null) => Bed[]
+  /** บันทึกชั้น/ห้อง/เตียง (id เดิม = แก้) และลบ — คืนข้อความเหตุผลถ้าทำไม่ได้ */
+  saveFloor: (f: Floor) => string | null
+  deleteFloor: (id: string) => string | null
+  saveRoom: (r: Room) => string | null
+  deleteRoom: (id: string) => string | null
+  saveBed: (b: Bed) => string | null
+  deleteBed: (id: string) => string | null
   staffTypes: StaffType[]
   commissionRules: CommissionRules
   /** บันทึกหน้า "ค่ามือหมอนวด": กติกา + ค่ามือตั้งต้นของแต่ละช่วงเวลา (คีย์ `บริการ|นาที`) */
@@ -118,6 +133,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState(mock.orders)
   const [staff, setStaff] = useState(mock.staff)
   const [staffTypes, setStaffTypes] = useState(mock.staffTypes)
+  const [floors, setFloors] = useState(mock.floors)
+  const [rooms, setRooms] = useState(mock.rooms)
+  const [beds, setBeds] = useState(mock.beds)
   const [commissionRules, setCommissionRules] = useState<CommissionRules>({ mode: 'all', rates: {} })
   const [customers, setCustomers] = useState(mock.customers)
   const [shift, setShift] = useState<Shift | null>(null)
@@ -163,6 +181,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!canDo(s, serviceId)) return `${s.nickname} ทำบริการ ${services.find((x) => x.id === serviceId)?.name ?? ''} ไม่ได้`
     return ''
   }
+
+  /** เตียงนี้ใช้กับบริการนี้ไม่ได้เพราะอะไร (ปิดใช้งาน/ชนิดไม่ตรง) — ว่าง = ได้ */
+  const bedBlock = (bedId: string, serviceId: string) => {
+    const b = beds.find((x) => x.id === bedId)
+    if (!b) return 'ไม่พบเตียง'
+    if (!bedLive(b, rooms, floors)) return `${kindName(b.kind)} ${b.name} ปิดใช้งานอยู่`
+    const svc = services.find((x) => x.id === serviceId)
+    if (svc && !svc.bedKinds.includes(b.kind)) return `${svc.name} ใช้${kindName(b.kind)} ${b.name} ไม่ได้`
+    return ''
+  }
+
+  /** คิวล่วงหน้า (จอง/กำลังนวด ตั้งแต่วันนี้) ที่ใช้เตียงในรายการนี้ */
+  const upcomingOnBeds = (bedIds: string[]) => {
+    const today = todayISO()
+    return orders.filter((o) => o.date >= today && (o.status === 'booked' || o.status === 'in_service')).flatMap((o) => o.guests.flatMap((g) => g.items)).filter((i) => i.bedId && bedIds.includes(i.bedId))
+  }
+  const bedsOfRoom = (roomId: string) => beds.filter((b) => b.roomId === roomId).map((b) => b.id)
+  const bedsOfFloor = (floorId: string) => rooms.filter((r) => r.floorId === floorId).flatMap((r) => bedsOfRoom(r.id))
 
   /** ตรวจซ้ำฝั่ง store ว่าใช้แพ็กเกจ/โค้ด/ส่วนลดนี้กับบิลนี้ได้จริง */
   const applyUse = (order: Order, use: WalletUse) => {
@@ -385,7 +421,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     shiftPrompt,
     addOrder: (o) => {
       for (const i of o.guests.flatMap((g) => g.items)) {
-        const err = i.staffId && staffBlock(i.staffId, i.serviceId)
+        const err = (i.staffId && staffBlock(i.staffId, i.serviceId)) || (i.bedId && bedBlock(i.bedId, i.serviceId))
         if (err) return err
       }
       setOrders((all) => {
@@ -438,6 +474,79 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return staff.filter((s) => worksOn(s, date) || booked.has(s.id))
     },
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
+    floors,
+    rooms,
+    beds,
+    bedsOnDate: (date) => {
+      const used = new Set(orders.filter((o) => o.date === date && o.status !== 'cancelled').flatMap((o) => o.guests.flatMap((g) => g.items.map((i) => i.bedId))))
+      return beds.filter((b) => bedLive(b, rooms, floors) || used.has(b.id))
+    },
+    bedsFor: (serviceId, keepId) => {
+      const kinds = services.find((s) => s.id === serviceId)?.bedKinds
+      return beds.filter((b) => b.id === keepId || (bedLive(b, rooms, floors) && (!kinds || kinds.includes(b.kind))))
+    },
+    saveFloor: (f) => {
+      const old = floors.find((x) => x.id === f.id)
+      if (!f.name.trim()) return 'กรอกชื่อชั้น'
+      if (floors.some((x) => x.id !== f.id && x.name === f.name.trim())) return 'มีชั้นชื่อนี้แล้ว'
+      if (old?.active && !f.active) {
+        const n = upcomingOnBeds(bedsOfFloor(f.id)).length
+        if (n) return `ยังมีคิวล่วงหน้า ${n} รายการที่ใช้เตียงใน${f.name} ย้ายหรือยกเลิกก่อน`
+      }
+      setFloors((all) => (old ? all.map((x) => (x.id === f.id ? { ...f, name: f.name.trim() } : x)) : [...all, { ...f, name: f.name.trim() }]))
+      return null
+    },
+    deleteFloor: (id) => {
+      if (rooms.some((r) => r.floorId === id)) return 'ยังมีห้องในชั้นนี้ ลบหรือย้ายห้องก่อน'
+      setFloors((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    saveRoom: (r) => {
+      const old = rooms.find((x) => x.id === r.id)
+      if (!r.name.trim()) return 'กรอกชื่อห้อง'
+      if (!r.code.trim()) return 'กรอกรหัสย่อห้อง'
+      if (!floors.some((f) => f.id === r.floorId)) return 'เลือกชั้น'
+      if (rooms.some((x) => x.id !== r.id && x.floorId === r.floorId && x.name === r.name.trim())) return 'ชั้นนี้มีห้องชื่อนี้แล้ว'
+      if (rooms.some((x) => x.id !== r.id && x.code === r.code.trim())) return 'รหัสย่อห้องนี้ถูกใช้แล้ว'
+      // ปิดห้อง หรือย้ายห้องไปชั้นที่ปิดอยู่ — เตียงที่ใช้ได้อยู่จะใช้ไม่ได้ ต้องไม่มีคิวล่วงหน้าค้าง
+      const after = old ? rooms.map((x) => (x.id === r.id ? r : x)) : [...rooms, r]
+      const lost = beds.filter((b) => b.roomId === r.id && bedLive(b, rooms, floors) && !bedLive(b, after, floors)).map((b) => b.id)
+      const n = upcomingOnBeds(lost).length
+      if (n) return `ยังมีคิวล่วงหน้า ${n} รายการที่ใช้เตียงใน${r.name} ย้ายหรือยกเลิกก่อน`
+      const clean = { ...r, name: r.name.trim(), code: r.code.trim() }
+      setRooms((all) => (old ? all.map((x) => (x.id === r.id ? clean : x)) : [...all, clean]))
+      return null
+    },
+    deleteRoom: (id) => {
+      if (beds.some((b) => b.roomId === id)) return 'ยังมีเตียงในห้องนี้ ลบหรือย้ายเตียงก่อน'
+      setRooms((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    saveBed: (b) => {
+      const old = beds.find((x) => x.id === b.id)
+      if (!b.name.trim()) return 'กรอกชื่อเตียง'
+      if (!b.code.trim()) return 'กรอกรหัสย่อเตียง'
+      if (!rooms.some((r) => r.id === b.roomId)) return 'เลือกห้อง'
+      if (beds.some((x) => x.id !== b.id && x.name === b.name.trim())) return 'มีเตียงชื่อนี้แล้ว'
+      if (beds.some((x) => x.id !== b.id && x.code === b.code.trim())) return 'รหัสย่อเตียงนี้ถูกใช้แล้ว'
+      const upcoming = upcomingOnBeds([b.id])
+      // ปิดเตียง หรือย้ายไปห้องที่ปิดอยู่ — ใช้ไม่ได้แล้ว ต้องไม่มีคิวล่วงหน้าค้าง
+      if (old && bedLive(old, rooms, floors) && !bedLive(b, rooms, floors) && upcoming.length) return `${b.name} ยังมีคิวล่วงหน้า ${upcoming.length} รายการ ย้ายหรือยกเลิกก่อน`
+      if (old && old.kind !== b.kind) {
+        const bad = upcoming.find((i) => !services.find((s) => s.id === i.serviceId)?.bedKinds.includes(b.kind))
+        if (bad) return `เปลี่ยนเป็น${kindName(b.kind)}ไม่ได้ เพราะยังมีคิวล่วงหน้าที่บริการนั้นใช้${kindName(b.kind)}ไม่ได้`
+      }
+      const clean = { ...b, name: b.name.trim(), code: b.code.trim() }
+      setBeds((all) => (old ? all.map((x) => (x.id === b.id ? clean : x)) : [...all, clean]))
+      return null
+    },
+    deleteBed: (id) => {
+      const b = beds.find((x) => x.id === id)
+      if (!b) return null
+      if (orders.some((o) => o.guests.some((g) => g.items.some((i) => i.bedId === id)))) return `${b.name} เคยมีออเดอร์แล้ว ลบไม่ได้ — ปิดใช้งานแทน`
+      setBeds((all) => all.filter((x) => x.id !== id))
+      return null
+    },
     staffTypes,
     commissionRules,
     saveCommission: (rules, base) => {
@@ -516,10 +625,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!store.isFree('staffId', s.id, order.date, next.start, end, item.id)) return `${s.nickname} มีคิวอื่นช่วง ${range}`
       }
       if (next.bedId) {
-        const bed = mock.beds.find((b) => b.id === next.bedId)!
-        const svc = services.find((x) => x.id === next.serviceId)!
-        if (!svc.bedKinds.includes(bed.kind)) return `${svc.name} ใช้${bed.kind === 'chair' ? 'เก้าอี้' : 'เตียง'} ${bed.name} ไม่ได้`
-        if (!store.isFree('bedId', bed.id, order.date, next.start, end, item.id)) return `${bed.kind === 'chair' ? 'เก้าอี้' : 'เตียง'} ${bed.name} ไม่ว่างช่วง ${range}`
+        const bed = beds.find((b) => b.id === next.bedId)!
+        // ไม่เปลี่ยนเตียง (แค่ย้ายเวลา) ไม่ตรวจว่าปิดใช้งานซ้ำ — คิวเดิมบนเตียงที่ถูกปิดทีหลังยังย้ายเวลาได้
+        const err = next.bedId !== item.bedId ? bedBlock(bed.id, next.serviceId) : ''
+        if (err) return err
+        if (!services.find((x) => x.id === next.serviceId)!.bedKinds.includes(bed.kind)) return `${services.find((x) => x.id === next.serviceId)!.name} ใช้${kindName(bed.kind)} ${bed.name} ไม่ได้`
+        if (!store.isFree('bedId', bed.id, order.date, next.start, end, item.id)) return `${kindName(bed.kind)} ${bed.name} ไม่ว่างช่วง ${range}`
       }
       // เปลี่ยนหมอแล้ว "ลูกค้าขอ" ไม่ใช่หมอคนเดิมอีกต่อไป
       if (patch.staffId !== undefined && patch.staffId !== item.staffId && patch.isRequest === undefined) next.isRequest = false

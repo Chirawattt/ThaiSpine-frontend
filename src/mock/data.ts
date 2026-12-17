@@ -2,7 +2,7 @@
 import { addDays, todayISO } from '../lib/format'
 import { issueVouchers } from '../lib/package'
 import { allDays } from '../lib/staff'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Floor, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -33,17 +33,20 @@ export const staff: Staff[] = [
   person('s8', 'เมย์', 'regular', false, null, { active: false }),
 ]
 
-export const beds: Bed[] = [
-  { id: 'A1', name: 'A1', room: 'ห้อง A ชั้น 1', kind: 'bed' },
-  { id: 'A2', name: 'A2', room: 'ห้อง A ชั้น 1', kind: 'bed' },
-  { id: 'B1', name: 'B1', room: 'ห้อง B ชั้น 1', kind: 'bed' },
-  { id: 'B2', name: 'B2', room: 'ห้อง B ชั้น 1', kind: 'bed' },
-  { id: 'C1', name: 'C1', room: 'ห้องคู่ C ชั้น 2', kind: 'bed' },
-  { id: 'C2', name: 'C2', room: 'ห้องคู่ C ชั้น 2', kind: 'bed' },
-  { id: 'F1', name: 'F1', room: 'โซนนวดเท้า', kind: 'chair' },
-  { id: 'F2', name: 'F2', room: 'โซนนวดเท้า', kind: 'chair' },
-  { id: 'F3', name: 'F3', room: 'โซนนวดเท้า', kind: 'chair' },
+export const floors: Floor[] = [
+  { id: 'f1', name: 'ชั้น 1', active: true },
+  { id: 'f2', name: 'ชั้น 2', active: true },
 ]
+
+export const rooms: Room[] = [
+  { id: 'ra', floorId: 'f1', name: 'ห้อง A', code: 'A', color: '#2563eb', private: false, active: true },
+  { id: 'rb', floorId: 'f1', name: 'ห้อง B', code: 'B', color: '#16a34a', private: false, active: true },
+  { id: 'rf', floorId: 'f1', name: 'โซนนวดเท้า', code: 'F', color: '#ca8a04', private: false, active: true },
+  { id: 'rc', floorId: 'f2', name: 'ห้องคู่ C', code: 'C', color: '#7c3aed', private: true, active: true },
+]
+
+const bed = (id: string, roomId: string, kind: Bed['kind'] = 'bed'): Bed => ({ id, roomId, name: id, code: id, kind, active: true })
+export const beds: Bed[] = [bed('A1', 'ra'), bed('A2', 'ra'), bed('B1', 'rb'), bed('B2', 'rb'), bed('C1', 'rc'), bed('C2', 'rc'), bed('F1', 'rf', 'chair'), bed('F2', 'rf', 'chair'), bed('F3', 'rf', 'chair')]
 
 export const serviceGroups: ServiceGroup[] = [
   { id: 'massage', name: 'Massage', active: true },
