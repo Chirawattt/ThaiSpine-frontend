@@ -1,8 +1,6 @@
 import { orderItems } from './format'
-import type { Item, Order, Service, Staff } from '../types'
-
-/** ประกันมือต่อวัน (สตางค์) ตามประเภทหมอ — architecture 5.6 staff_types.daily_guarantee */
-export const guaranteeFor = (type: Staff['type']) => (type === 'ประจำ' ? 40000 : 0)
+import { typeOf } from './staff'
+import type { Item, Order, Service, Staff, StaffType } from '../types'
 
 /** ค่ามือของรายการ = ค่ามือของ บริการ × ระยะเวลา ในแคตตาล็อก (หาไม่เจอ = 0) + ค่ามือบริการเสริมที่เก็บไว้กับรายการ */
 export const rateOf = (i: Item, services: Service[]) =>
@@ -18,25 +16,29 @@ export interface WageDay {
   date: string
   items: Item[]
   commission: number
-  /** เติมให้ถึงประกันมือ */
+  /** เติมให้ถึงประกันมือ (นับจากค่ามืออย่างเดียว ค่ารีเควสไม่ช่วยให้ถึงประกัน) */
   topup: number
-  /** ค่ามือที่ต้องจ่ายของวัน = max(ประกันมือ, ค่ามือรวม) */
+  /** ค่ารีเควส = จำนวนรายการที่ลูกค้าขอหมอ × ค่ารีเควสของประเภท */
+  requestFee: number
+  /** ค่ามือที่ต้องจ่ายของวัน = max(ประกันมือ, ค่ามือรวม) + ค่ารีเควส */
   payable: number
 }
 
 /** ค่ามือรายวันของหมอ ใหม่ → เก่า — นับเฉพาะออเดอร์ที่เสร็จแล้ว; shortcut: วันที่มีงานเท่านั้นได้ประกันมือ (ยังไม่มีข้อมูลเข้างานย้อนหลัง) */
-export function wageDays(orders: Order[], s: Staff, services: Service[]): WageDay[] {
+export function wageDays(orders: Order[], s: Staff, services: Service[], types: StaffType[]): WageDay[] {
   const byDate = new Map<string, Item[]>()
   for (const o of orders) {
     if (o.status !== 'completed') continue
     for (const i of orderItems(o)) if (i.staffId === s.id) byDate.set(o.date, [...(byDate.get(o.date) ?? []), i])
   }
-  const guarantee = guaranteeFor(s.type)
+  const type = typeOf(types, s)
+  const guarantee = type?.guarantee ?? 0
   return [...byDate.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, items]) => {
       const commission = items.reduce((sum, i) => sum + rateOf(i, services), 0)
       const topup = Math.max(0, guarantee - commission)
-      return { key: `${s.id}|${date}`, date, items: items.sort((a, b) => a.start - b.start), commission, topup, payable: commission + topup }
+      const requestFee = items.filter((i) => i.isRequest).length * (type?.requestFee ?? 0)
+      return { key: `${s.id}|${date}`, date, items: items.sort((a, b) => a.start - b.start), commission, topup, requestFee, payable: commission + topup + requestFee }
     })
 }

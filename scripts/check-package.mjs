@@ -1,4 +1,4 @@
-// ตรวจกติกาตัดแพ็กเกจ/วอเชอร์ (เงินของลูกค้า): npm run check
+// ตรวจกติกาเงิน: ตัดแพ็กเกจ/วอเชอร์ (ของลูกค้า) และค่ามือหมอ: npm run check
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
@@ -48,7 +48,32 @@ try {
   assert.equal(typeof find(cash.code, { ...cash, expiresAt: '2026-12-11' }), 'string', 'หมดอายุ')
   assert.equal(typeof find(cash.code, { ...cash, startsAt: '2026-12-13' }), 'string', 'ยังไม่เริ่ม')
   assert.equal(typeof find(cash.code, { ...cash, serviceIds: [], productIds: [] }), 'string', 'ไม่มีรายการในขอบเขต')
-  console.log('package + voucher rules ok')
+
+  // ค่ามือหมอ: ประกันมือ + ค่ารีเควส + วันทำงาน/บริการที่ทำได้
+  const { wageDays } = await server.ssrLoadModule('/src/lib/wage.ts')
+  const { worksOn, canDo, weekdayOf } = await server.ssrLoadModule('/src/lib/staff.ts')
+  const services = [{ id: 'thai', variants: [{ duration: 60, commission: 12000 }, { duration: 90, commission: 18000 }] }]
+  const types = [{ id: 'reg', name: 'ประจำ', requestFee: 5000, guarantee: 40000 }, { id: 'day', name: 'รายวัน', requestFee: 0, guarantee: 0 }]
+  const doc = (typeId) => ({ id: 'd1', nickname: 'x', typeId, working: false, queuePos: null, workDays: [0, 1, 2, 3, 4], active: true })
+  const sv = (id, duration, isRequest) => ({ id, serviceId: 'thai', duration, price: 40000, start: 600, staffId: 'd1', bedId: null, isRequest })
+  const jobs = (...items) => [{ id: 'o1', date: '2026-12-14', status: 'completed', payments: [], tip: 0, guests: [{ id: 'g', name: 'a', items }] }]
+  const day = (typeId, ...items) => wageDays(jobs(...items), doc(typeId), services, types)[0]
+  const w1 = day('reg', sv('a', 60, false))
+  assert.deepEqual([w1.commission, w1.topup, w1.requestFee, w1.payable], [12000, 28000, 0, 40000], 'ค่ามือไม่ถึงประกัน = เติมให้ถึง')
+  const w2 = day('reg', sv('a', 60, true))
+  assert.deepEqual([w2.topup, w2.requestFee, w2.payable], [28000, 5000, 45000], 'ค่ารีเควสบวกเพิ่ม ไม่ช่วยให้ถึงประกัน')
+  const w3 = day('reg', sv('a', 90, true), sv('b', 90, true), sv('c', 90, true), sv('d', 90, false))
+  assert.deepEqual([w3.topup, w3.requestFee, w3.payable], [0, 15000, 87000], 'ค่ามือเกินประกัน: ไม่เติม + ค่ารีเควสต่อครั้ง')
+  assert.equal(day('day', sv('a', 60, true)).payable, 12000, 'ประเภทรายวัน: ไม่มีประกัน ไม่มีค่ารีเควส')
+  assert.equal(wageDays(jobs(sv('a', 60, false)), doc('gone'), services, types)[0].payable, 12000, 'ประเภทหาไม่เจอ = ไม่มีประกัน (ไม่พัง)')
+  assert.equal(weekdayOf('2026-12-14'), 0, 'จันทร์ = 0')
+  assert.equal(weekdayOf('2026-12-20'), 6, 'อาทิตย์ = 6')
+  assert.equal(worksOn(doc('reg'), '2026-12-18'), true)
+  assert.equal(worksOn(doc('reg'), '2026-12-19'), false, 'เสาร์ไม่ใช่วันทำงาน')
+  assert.equal(worksOn({ ...doc('reg'), active: false }, '2026-12-18'), false, 'พักงาน')
+  assert.equal(canDo(doc('reg'), 'thai'), true, 'ไม่จำกัด = ทำได้ทุกบริการ')
+  assert.equal(canDo({ ...doc('reg'), serviceIds: ['foot'] }, 'thai'), false)
+  console.log('package + voucher + wage rules ok')
 } finally {
   await server.close()
 }

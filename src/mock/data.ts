@@ -1,7 +1,8 @@
 // ข้อมูลตัวอย่างสำหรับออกแบบ UI — จะถูกแทนด้วย API ตอนทำ backend
 import { addDays, todayISO } from '../lib/format'
 import { issueVouchers } from '../lib/package'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, Voucher, VoucherCampaign } from '../types'
+import { allDays } from '../lib/staff'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -14,14 +15,22 @@ export const dayCode = `${String(d.getFullYear()).slice(2)}${String(d.getMonth()
 // เลขออเดอร์ = YYMMDD ของวันใช้บริการ + ลำดับในวันนั้น
 export const orderNoFor = (date: string, n: number) => `${date.slice(2).replaceAll('-', '')}-${String(n).padStart(3, '0')}`
 
+export const staffTypes: StaffType[] = [
+  { id: 'regular', name: 'ประจำ', requestFee: 0, guarantee: 40000 },
+  { id: 'daily', name: 'รายวัน', requestFee: 0, guarantee: 0 },
+  { id: 'temp', name: 'ชั่วคราว', requestFee: 0, guarantee: 0 },
+]
+
+const person = (id: string, nickname: string, typeId: string, working: boolean, queuePos: number | null, extra: Partial<Staff> = {}): Staff => ({ id, nickname, typeId, working, queuePos, workDays: allDays, active: true, ...extra })
 export const staff: Staff[] = [
-  { id: 's1', nickname: 'ฝน', type: 'ประจำ', working: true, queuePos: 1 },
-  { id: 's2', nickname: 'แก้ว', type: 'ประจำ', working: true, queuePos: 2 },
-  { id: 's3', nickname: 'นก', type: 'ประจำ', working: true, queuePos: 3 },
-  { id: 's4', nickname: 'ต่าย', type: 'รายวัน', working: true, queuePos: 4 },
-  { id: 's5', nickname: 'เอ๋', type: 'รายวัน', working: true, queuePos: 5 },
-  { id: 's6', nickname: 'จอย', type: 'ประจำ', working: false, queuePos: null },
-  { id: 's7', nickname: 'ปุ้ย', type: 'รายวัน', working: false, queuePos: null },
+  person('s1', 'ฝน', 'regular', true, 1),
+  person('s2', 'แก้ว', 'regular', true, 2),
+  person('s3', 'นก', 'regular', true, 3),
+  person('s4', 'ต่าย', 'daily', true, 4),
+  person('s5', 'เอ๋', 'daily', true, 5),
+  person('s6', 'จอย', 'regular', false, null),
+  person('s7', 'ปุ้ย', 'daily', false, null),
+  person('s8', 'เมย์', 'regular', false, null, { active: false }),
 ]
 
 export const beds: Bed[] = [

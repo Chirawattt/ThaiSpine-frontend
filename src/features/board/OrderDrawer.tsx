@@ -184,7 +184,7 @@ const startSlots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => 
 
 // ทางเลือกแทนการลากการ์ด (WCAG 2.5.7): ย้ายด้วยการเลือกจากรายการ
 function MoveForm({ orderId, date, item }: { orderId: string; date: string; item: Item }) {
-  const { staffOnDate, moveItem, services } = useStore()
+  const { staffFor, moveItem, services } = useStore()
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState(item.start)
   const [staffId, setStaffId] = useState(item.staffId ?? NONE)
@@ -217,7 +217,7 @@ function MoveForm({ orderId, date, item }: { orderId: string; date: string; item
             <SelectTrigger id={`mv-staff-${item.id}`} className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>ยังไม่ระบุ</SelectItem>
-              {staffOnDate(date).map((x) => <SelectItem key={x.id} value={x.id}>{x.nickname}</SelectItem>)}
+              {staffFor(date, item.serviceId, item.staffId).map((x) => <SelectItem key={x.id} value={x.id}>{x.nickname}</SelectItem>)}
             </SelectContent>
           </Select>
         </Field>

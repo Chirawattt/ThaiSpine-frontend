@@ -4,8 +4,9 @@ import { addDays, canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTota
 import { drawerCash } from '../lib/cashier'
 import { promoAmount, promoLive } from '../lib/promotion'
 import { samePhone } from '../lib/customer'
+import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { AppSettings, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -81,17 +82,27 @@ interface Store {
   saveProductGroup: (g: ProductGroup) => string | null
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
-  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => void
+  /** คืนข้อความเหตุผลถ้าหมอในออเดอร์รับไม่ได้ (พักงาน/ทำบริการนี้ไม่ได้) */
+  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => string | null
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
+  staffTypes: StaffType[]
+  /** เพิ่ม/แก้หมอ (id เดิม = แก้) — คืนข้อความเหตุผลถ้าบันทึกไม่ได้ */
+  saveStaff: (s: Staff) => string | null
+  /** ลบได้เฉพาะหมอที่ไม่มีประวัติงานเลย ไม่งั้นให้ย้ายไปพักงาน */
+  deleteStaff: (id: string) => string | null
+  saveStaffType: (t: StaffType) => string | null
+  deleteStaffType: (id: string) => string | null
   openShift: (counted: number, note: string) => void
   /** ทำ fn ถ้ากะเปิดอยู่ ไม่งั้นเปิดหน้าต่างเปิดกะก่อน แล้วค่อยทำ */
   withShift: (fn: () => void) => void
   cancelShiftPrompt: () => void
   isFree: (kind: 'staffId' | 'bedId', id: string, date: string, start: number, end: number, ignoreItemId?: string) => boolean
-  /** หมอที่รับคิววันนั้นได้: วันนี้ = คนที่เข้างาน เรียงตามคิว · วันอื่น = ทุกคน (ตารางลงงานล่วงหน้ายังไม่ทำ) */
+  /** แถวหมอบนตารางคิววันนั้น: วันนี้ = คนที่เข้างาน เรียงตามคิว · วันอื่น = หมอที่วันนั้นเป็นวันทำงาน + หมอที่มีคิวอยู่แล้ว (คิวไม่หาย) */
   staffOnDate: (date: string) => Staff[]
+  /** หมอที่เลือกให้รับบริการนี้ได้ตอนจอง/ย้าย: อยู่ในตารางวันนั้น + ทำบริการนี้ได้ (keepId = หมอที่เลือกอยู่ ไม่ตัดทิ้ง) */
+  staffFor: (date: string, serviceId: string, keepId?: string | null) => Staff[]
   /** ย้ายเวลา/หมอ/เตียงของรายการ — คืนข้อความเหตุผลถ้าย้ายไม่ได้ */
   moveItem: (orderId: string, itemId: string, patch: MovePatch) => string | null
   /** แก้บริการเสริมของรายการ — ทำได้ก่อนรับเงินก้อนแรก (canEditAddons) */
@@ -103,6 +114,7 @@ const Ctx = createContext<Store | null>(null)
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState(mock.orders)
   const [staff, setStaff] = useState(mock.staff)
+  const [staffTypes, setStaffTypes] = useState(mock.staffTypes)
   const [customers, setCustomers] = useState(mock.customers)
   const [shift, setShift] = useState<Shift | null>(null)
   const [shifts, setShifts] = useState(mock.pastShifts)
@@ -138,6 +150,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ปิดแคมเปญ = โค้ดของแคมเปญนั้นใช้ไม่ได้
   const activeVouchers = () => vouchers.filter((v) => voucherCampaigns.find((c) => c.id === v.campaignId)?.active)
+
+  /** หมอคนนี้รับบริการนี้ไม่ได้เพราะอะไร (พักงาน/ไม่ถนัด) — ว่าง = รับได้ */
+  const staffBlock = (staffId: string, serviceId: string) => {
+    const s = staff.find((x) => x.id === staffId)
+    if (!s) return 'ไม่พบหมอนวด'
+    if (!s.active) return `${s.nickname} พักงานหรือเลิกจ้างแล้ว`
+    if (!canDo(s, serviceId)) return `${s.nickname} ทำบริการ ${services.find((x) => x.id === serviceId)?.name ?? ''} ไม่ได้`
+    return ''
+  }
 
   /** ตรวจซ้ำฝั่ง store ว่าใช้แพ็กเกจ/โค้ด/ส่วนลดนี้กับบิลนี้ได้จริง */
   const applyUse = (order: Order, use: WalletUse) => {
@@ -358,11 +379,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return next
       }),
     shiftPrompt,
-    addOrder: (o) =>
+    addOrder: (o) => {
+      for (const i of o.guests.flatMap((g) => g.items)) {
+        const err = i.staffId && staffBlock(i.staffId, i.serviceId)
+        if (err) return err
+      }
       setOrders((all) => {
         const n = all.filter((x) => x.date === o.date).length + 1
         return [...all, { ...o, id: `o${Date.now()}`, orderNo: mock.orderNoFor(o.date, n) }]
-      }),
+      })
+      return null
+    },
     updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
     pay: (id, payments, tip, use = {}) => {
       const order = orders.find((o) => o.id === id)
@@ -401,8 +428,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     withShift: (fn) => (shift ? fn() : setShiftPrompt(() => fn)),
     cancelShiftPrompt: () => setShiftPrompt(null),
-    staffOnDate: (date) =>
-      date === todayISO() ? staff.filter((s) => s.working).sort((a, b) => a.queuePos! - b.queuePos!) : staff,
+    staffOnDate: (date) => {
+      if (date === todayISO()) return staff.filter((s) => s.working).sort((a, b) => a.queuePos! - b.queuePos!)
+      const booked = new Set(orders.filter((o) => o.date === date && o.status !== 'cancelled').flatMap((o) => o.guests.flatMap((g) => g.items.map((i) => i.staffId))))
+      return staff.filter((s) => worksOn(s, date) || booked.has(s.id))
+    },
+    staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
+    staffTypes,
+    saveStaff: (s) => {
+      const old = staff.find((x) => x.id === s.id)
+      if (!s.nickname.trim()) return 'กรอกชื่อเล่น'
+      if (!staffTypes.some((t) => t.id === s.typeId)) return 'เลือกประเภทหมอนวด'
+      if (!s.workDays.length) return 'เลือกวันทำงานอย่างน้อย 1 วัน'
+      const today = todayISO()
+      const upcoming = orders.filter((o) => o.date >= today && (o.status === 'booked' || o.status === 'in_service')).flatMap((o) => o.guests.flatMap((g) => g.items)).filter((i) => i.staffId === s.id)
+      if (old?.active && !s.active) {
+        if (old.working) return `${s.nickname} กำลังเข้างานอยู่ เลิกงานที่หน้าเข้างานก่อน`
+        if (upcoming.length) return `${s.nickname} ยังมีคิวล่วงหน้า ${upcoming.length} รายการ ย้ายหรือยกเลิกก่อน`
+      }
+      if (s.serviceIds) {
+        const lost = upcoming.find((i) => !s.serviceIds!.includes(i.serviceId))
+        if (lost) return `${s.nickname} ยังมีคิวบริการที่ตัดออก (${services.find((x) => x.id === lost.serviceId)?.name ?? lost.serviceId}) ย้ายคิวก่อน`
+      }
+      setStaff((all) => (old ? all.map((x) => (x.id === s.id ? { ...s, working: old.working, queuePos: old.queuePos } : x)) : [...all, { ...s, working: false, queuePos: null }]))
+      return null
+    },
+    deleteStaff: (id) => {
+      const s = staff.find((x) => x.id === id)
+      if (!s) return null
+      if (s.working) return `${s.nickname} กำลังเข้างานอยู่ เลิกงานก่อน`
+      if (orders.some((o) => o.guests.some((g) => g.items.some((i) => i.staffId === id))) || wageClears.some((c) => c.staffId === id))
+        return `${s.nickname} มีประวัติงานหรือค่ามือแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน`
+      setStaff((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    saveStaffType: (t) => {
+      if (!t.name.trim()) return 'กรอกชื่อประเภทหมอนวด'
+      if (staffTypes.some((x) => x.id !== t.id && x.name === t.name.trim())) return 'มีประเภทชื่อนี้แล้ว'
+      setStaffTypes((all) => (all.some((x) => x.id === t.id) ? all.map((x) => (x.id === t.id ? t : x)) : [...all, t]))
+      return null
+    },
+    deleteStaffType: (id) => {
+      if (staff.some((s) => s.typeId === id)) return 'ยังมีหมอในประเภทนี้ ย้ายหมอไปประเภทอื่นก่อน'
+      setStaffTypes((all) => all.filter((x) => x.id !== id))
+      return null
+    },
     isFree: (kind, id, date, start, end, ignoreItemId) =>
       !orders.some(
         (o) =>
@@ -430,6 +500,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (next.start < DAY_START || end > DAY_END) return `ช่วง ${range} อยู่นอกเวลาเปิดร้าน`
       if (next.staffId) {
         const s = staff.find((x) => x.id === next.staffId)!
+        // ไม่เปลี่ยนหมอ (แค่ย้ายเวลา) ไม่ตรวจซ้ำ — คิวเดิมของหมอที่ถูกตัดสิทธิ์ทีหลังยังย้ายเวลาได้
+        const err = next.staffId !== item.staffId && staffBlock(s.id, next.serviceId)
+        if (err) return err
         if (order.date === today && !s.working) return `${s.nickname} ยังไม่เข้างาน`
         if (!store.isFree('staffId', s.id, order.date, next.start, end, item.id)) return `${s.nickname} มีคิวอื่นช่วง ${range}`
       }

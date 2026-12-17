@@ -42,13 +42,13 @@ const csvColumns: Column<CsvRow>[] = [
 ]
 
 export function ReportsPage() {
-  const { orders, staff, services: catalog, customers, customerPackages, shifts, shift } = useStore()
+  const { orders, staff, staffTypes, services: catalog, customers, customerPackages, shifts, shift } = useStore()
   const today = todayISO()
   const [range, setRange] = useState({ from: addDays(today, -6), to: today })
   const [by, setBy] = useState<'count' | 'revenue'>('count')
   const [dayMode, setDayMode] = useState<'weekday' | 'date'>('weekday')
 
-  const r = buildReport({ orders, staff, services: catalog, customers, packages: customerPackages, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
+  const r = buildReport({ orders, staff, staffTypes, services: catalog, customers, packages: customerPackages, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
   const csvRows: CsvRow[] = r.itemRows.map((x) => ({ ...x, staff: staff.find((s) => s.id === x.item.staffId)?.nickname ?? '', name: itemName(x.item, catalog), commission: rateOf(x.item, catalog) }))
   const table = useDataTable(csvColumns, csvRows, { storageKey: 'thaispine.report.hidden', sortKey: 'date', tieKey: 'time' })
 

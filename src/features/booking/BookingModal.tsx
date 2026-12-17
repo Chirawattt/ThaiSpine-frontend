@@ -41,7 +41,7 @@ const NONE = 'none'
 const slots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => DAY_START + i * 15)
 
 export function BookingModal({ init, onClose }: { init: BookingInit; onClose: () => void }) {
-  const { staffOnDate, isFree, addOrder, customers, services, serviceGroups, addons } = useStore()
+  const { staffFor, isFree, addOrder, customers, services, serviceGroups, addons } = useStore()
   const [channelId, setChannelId] = useState('walkin')
   const [agencyRef, setAgencyRef] = useState('')
   const [phone, setPhone] = useState(init.customer?.phone ?? '')
@@ -52,7 +52,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
   ])
 
   const channel = channels.find((c) => c.id === channelId)!
-  const queue = staffOnDate(init.date)
+  const [error, setError] = useState('')
 
   // ว่างไหม: เช็กทั้งออเดอร์ที่มีอยู่ และลูกค้าคนอื่นในฟอร์มนี้
   const free = (kind: 'staffId' | 'bedId', id: string, gi: number, g = guests[gi]) =>
@@ -62,8 +62,11 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
     setGuests((all) =>
       all.map((g, i) => {
         if (i !== gi) return g
-        const next = { ...g, ...patch }
+        let next = { ...g, ...patch }
         const svc = services.find((s) => s.id === next.serviceId)
+        const queue = staffFor(init.date, next.serviceId)
+        // เปลี่ยนบริการเป็นอย่างที่หมอคนที่เลือกไว้ทำไม่ได้ → ปล่อยให้ระบบจัดหมอใหม่ตามคิว
+        if (svc && next.staffId && !queue.some((s) => s.id === next.staffId)) next = { ...next, staffId: null, isRequest: false }
         // เลือกบริการแล้วเติมหมอตามคิว + เตียงว่างให้อัตโนมัติ (แก้ได้)
         if (svc && next.staffId === null) next.staffId = queue.find((s) => free('staffId', s.id, gi, next))?.id ?? null
         if (svc && (next.bedId === null || !svc.bedKinds.includes(beds.find((b) => b.id === next.bedId)!.kind)))
@@ -79,7 +82,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
   const save = () => {
     // เบอร์ตรงกับลูกค้าเดิม → ผูกออเดอร์กับลูกค้าคนแรกให้อัตโนมัติ
     const known = guests[0].customerId ? undefined : customers.find((c) => samePhone(c.phone, phone))
-    addOrder({
+    const err = addOrder({
       channelId,
       agencyRef: agencyRef || undefined,
       phone: phone || undefined,
@@ -98,6 +101,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
         }
       }),
     })
+    if (err) return setError(err)
     onClose()
   }
 
@@ -175,7 +179,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
                       <SelectTrigger id={`bk-staff-${gi}`} className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value={NONE}>ยังไม่ระบุหมอ</SelectItem>
-                        {queue.map((s) => {
+                        {staffFor(init.date, g.serviceId, g.staffId).map((s) => {
                           const ok = free('staffId', s.id, gi)
                           return (
                             <SelectItem key={s.id} value={s.id} disabled={!ok && s.id !== g.staffId}>
@@ -229,6 +233,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
           <span className="text-sm text-ink/60">ยอดรวม </span>
           <span className="text-lg font-semibold">฿{baht(total)}</span>
         </div>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <Button variant="outline" onClick={onClose}>ยกเลิก</Button>
         <Button disabled={!valid} onClick={save}>บันทึกการจอง</Button>
       </footer>

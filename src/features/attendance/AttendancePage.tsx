@@ -2,15 +2,18 @@ import { ArrowDown, ArrowUp, CalendarDays } from 'lucide-react'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { Button } from '@/components/ui/button'
 import { thaiDateLong, todayISO } from '@/lib/format'
+import { typeName, worksOn } from '@/lib/staff'
 import { useState } from 'react'
 import { useStore } from '../../mock/store'
 import type { Staff } from '../../types'
 
 export function AttendancePage() {
-  const { staff, setStaff } = useStore()
+  const { staff, staffTypes, setStaff } = useStore()
   const [confirmEnd, setConfirmEnd] = useState<string | null>(null)
-  const working = staff.filter((s) => s.working).sort((a, b) => a.queuePos! - b.queuePos!)
-  const off = staff.filter((s) => !s.working)
+  const working = staff.filter((s) => s.active && s.working).sort((a, b) => a.queuePos! - b.queuePos!)
+  const today = todayISO()
+  // พักงาน/เลิกจ้างไม่ขึ้นในรายการ (ปรับสถานะที่ ตั้งค่า › หมอนวด)
+  const off = staff.filter((s) => s.active && !s.working)
 
   // ลำดับใน list = ลำดับคิวใหม่; คนที่ไม่อยู่ใน list = ยังไม่เข้างาน/เลิกงาน
   const apply = (list: Staff[]) => {
@@ -48,7 +51,7 @@ export function AttendancePage() {
                 <StaffAvatar name={s.nickname} photo={s.photo} queuePos={s.queuePos} />
                 <div className="flex-1">
                   <div className="font-medium">{s.nickname}</div>
-                  <div className="text-xs text-ink/55">{s.type}</div>
+                  <div className="text-xs text-ink/55">{typeName(staffTypes, s)}</div>
                 </div>
                 <Button variant="ghost" size="icon" disabled={i === 0} aria-label={`เลื่อน ${s.nickname} ขึ้น`} onClick={() => move(i, -1)}><ArrowUp /></Button>
                 <Button variant="ghost" size="icon" disabled={i === working.length - 1} aria-label={`เลื่อน ${s.nickname} ลง`} onClick={() => move(i, 1)}><ArrowDown /></Button>
@@ -73,7 +76,7 @@ export function AttendancePage() {
                 <StaffAvatar name={s.nickname} photo={s.photo} className="opacity-70" />
                 <div className="flex-1">
                   <div className="font-medium">{s.nickname}</div>
-                  <div className="text-xs text-ink/55">{s.type}</div>
+                  <div className="text-xs text-ink/55">{typeName(staffTypes, s)}{!worksOn(s, today) && ' · วันนี้ไม่ใช่วันทำงาน'}</div>
                 </div>
                 <Button onClick={() => start(s)}>เริ่มงาน</Button>
               </li>

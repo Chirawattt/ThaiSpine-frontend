@@ -14,8 +14,8 @@ import { RangePicker } from '../history/RangePicker'
 
 type Lang = 'th' | 'en'
 const L = {
-  th: { title: 'รายการค่ามือหมอ', date: 'ค่ามือวันที่', hours: 'ชั่วโมงทำงาน', h: 'ชม.', m: 'นาที', svc: 'จำนวนบริการ', times: 'ครั้ง', req: 'รีเควส', guarantee: 'ประกันมือต่อวัน', commission: 'ค่ามือรวม', topup: 'ส่วนต่างประกันมือ', net: 'ค่ามือรวมสุทธิ', qty: 'จำนวน', item: 'รายการ', total: 'ค่ามือรวม', no: 'ลำดับ', amount: 'ค่ามือ', sign: 'ผู้รับเงิน' },
-  en: { title: 'Therapist Commission Report', date: 'Commission date', hours: 'Working hours', h: 'hr', m: 'min', svc: 'Services', times: 'times', req: 'request', guarantee: 'Daily guarantee', commission: 'Commission', topup: 'Guarantee top-up', net: 'Net commission', qty: 'Qty', item: 'Item', total: 'Total', no: 'No.', amount: 'Amount', sign: 'Receiver' },
+  th: { title: 'รายการค่ามือหมอ', date: 'ค่ามือวันที่', hours: 'ชั่วโมงทำงาน', h: 'ชม.', m: 'นาที', svc: 'จำนวนบริการ', times: 'ครั้ง', req: 'รีเควส', guarantee: 'ประกันมือต่อวัน', commission: 'ค่ามือรวม', topup: 'ส่วนต่างประกันมือ', reqFee: 'ค่ารีเควส', net: 'ค่ามือรวมสุทธิ', qty: 'จำนวน', item: 'รายการ', total: 'ค่ามือรวม', no: 'ลำดับ', amount: 'ค่ามือ', sign: 'ผู้รับเงิน' },
+  en: { title: 'Therapist Commission Report', date: 'Commission date', hours: 'Working hours', h: 'hr', m: 'min', svc: 'Services', times: 'times', req: 'request', guarantee: 'Daily guarantee', commission: 'Commission', topup: 'Guarantee top-up', reqFee: 'Request fee', net: 'Net commission', qty: 'Qty', item: 'Item', total: 'Total', no: 'No.', amount: 'Amount', sign: 'Receiver' },
 }
 const money = (s: number) => (s / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const dateLabel = (iso: string, lang: Lang) => (lang === 'th' ? thaiDate(iso) : parseISO(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))
@@ -27,6 +27,7 @@ interface Slip {
   requests: number
   commission: number
   topup: number
+  requestFee: number
   total: number
   rows: { qty: number | string; name: string; amount: number }[]
 }
@@ -39,6 +40,7 @@ const slipText = (s: Slip, when: string, l: (typeof L)[Lang], full: boolean) =>
     `${l.svc} : ${s.count} ${l.times}${s.requests ? `, ${l.req} ${s.requests}` : ''}`,
     `${l.commission} : ${money(s.commission)}`,
     `${l.topup} : ${money(s.topup)}`,
+    `${l.reqFee} : ${money(s.requestFee)}`,
     `${l.net} : ${money(s.total)}`,
     '------------------------',
     ...s.rows.map((r) => (full ? `${r.qty}. ${r.name} = ${money(r.amount)}` : `${r.qty} x ${r.name} = ${money(r.amount)}`)),
@@ -60,6 +62,7 @@ function SlipView({ s, when, l, full }: { s: Slip; when: string; l: (typeof L)[L
         {row(l.svc, `${s.count} ${l.times}${s.requests ? `, ${l.req} ${s.requests}` : ''}`)}
         {row(l.commission, money(s.commission))}
         {row(l.topup, money(s.topup))}
+        {row(l.reqFee, money(s.requestFee))}
         {row(l.net, money(s.total), true)}
       </div>
       <table className="mt-2 w-full text-left">
@@ -87,7 +90,7 @@ function SlipView({ s, when, l, full }: { s: Slip; when: string; l: (typeof L)[L
 }
 
 export function PrintModal({ onClose }: { onClose: () => void }) {
-  const { orders, staff, services } = useStore()
+  const { orders, staff, staffTypes, services } = useStore()
   const today = todayISO()
   const [mode, setMode] = useState<'day' | 'range'>('day')
   const [day, setDay] = useState(today)
@@ -104,10 +107,11 @@ export function PrintModal({ onClose }: { onClose: () => void }) {
 
   const slips = staff
     .map((s) => {
-      const days = wageDays(orders, s, services).filter((d) => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+      const days = wageDays(orders, s, services, staffTypes).filter((d) => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date))
       const items = days.flatMap((d) => d.items.map((i) => ({ i, date: d.date })))
       const commission = days.reduce((sum, d) => sum + d.commission, 0)
       const topup = days.reduce((sum, d) => sum + d.topup, 0)
+      const requestFee = days.reduce((sum, d) => sum + d.requestFee, 0)
       const label = (it: (typeof items)[number]) => (from === to ? itemName(it.i, services, lang) : `${it.date.slice(5).split('-').reverse().join('/')} ${itemName(it.i, services, lang)}`)
       const rows = full
         ? items.map((it, n) => ({ qty: n + 1, name: label(it), amount: rateOf(it.i, services) }))
@@ -123,7 +127,8 @@ export function PrintModal({ onClose }: { onClose: () => void }) {
         requests: items.filter((it) => it.i.isRequest).length,
         commission,
         topup,
-        total: commission + topup,
+        requestFee,
+        total: commission + topup + requestFee,
         rows,
       }
       return { id: s.id, slip, has: days.length > 0 }

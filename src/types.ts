@@ -4,13 +4,35 @@ export type PaymentStatus = 'unpaid' | 'partial' | 'paid' | 'refunded'
 export type PayMethod = 'cash' | 'transfer' | 'card' | 'ewallet'
 export type ResourceKind = 'bed' | 'chair'
 
+/** ประเภทหมอ — ประกันมือ/ค่ารีเควสตั้งที่ประเภท (architecture 5.6 staff_types) */
+export interface StaffType {
+  id: string
+  name: string
+  /** ค่ารีเควสต่อครั้งที่ลูกค้าขอหมอ (สตางค์) จ่ายให้หมอเพิ่มจากค่ามือ */
+  requestFee: number
+  /** ประกันมือต่อวัน (สตางค์) — ได้อย่างน้อยเท่านี้ในวันที่มีงาน */
+  guarantee: number
+}
+
 export interface Staff {
   id: string
   nickname: string
-  type: 'ประจำ' | 'รายวัน' | 'ชั่วคราว'
+  typeId: string
+  /** เข้างานวันนี้อยู่ไหม (หน้าเข้างาน) */
   working: boolean
   queuePos: number | null
   photo?: string
+  firstName?: string
+  lastName?: string
+  email?: string
+  phone?: string
+  gender?: Gender
+  /** วันที่ทำงานประจำสัปดาห์: 0 = จันทร์ … 6 = อาทิตย์ */
+  workDays: number[]
+  /** บริการที่ทำได้ — ไม่มี = ทำได้ทุกบริการ */
+  serviceIds?: string[]
+  /** false = พักงานหรือเลิกจ้าง (ไม่ขึ้นตารางคิว/เข้างาน/จอง แต่ยังมีประวัติและค่ามือค้างได้) */
+  active: boolean
 }
 
 export interface Bed {

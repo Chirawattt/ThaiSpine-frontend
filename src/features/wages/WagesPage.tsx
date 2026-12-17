@@ -7,20 +7,20 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { addDays, baht, hhmm, thaiDate, thaiDateShort, todayISO } from '@/lib/format'
-import { guaranteeFor, itemName, rateOf, wageDays } from '@/lib/wage'
+import { typeOf } from '@/lib/staff'
+import { itemName, rateOf, wageDays } from '@/lib/wage'
 import { useStore } from '../../mock/store'
 import { DateNav } from '../board/DateNav'
 import { RangePicker } from '../history/RangePicker'
 import { PrintModal } from './PrintModal'
 
 const seg = 'px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900'
-const types = ['ประจำ', 'รายวัน', 'ชั่วคราว'] as const
 // จอกว้าง: ทั้งสาม panel สูงเต็มพื้นที่ที่เหลือ เลื่อนในตัวเอง
 const panel = 'rounded-xl border border-wood-100 bg-white p-4 lg:h-full lg:overflow-auto'
 const hours = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} ชม.`
 
 export function WagesPage() {
-  const { orders, staff, services, wageClears, clearWages } = useStore()
+  const { orders, staff, staffTypes, services, wageClears, clearWages } = useStore()
   const today = todayISO()
   const [tab, setTab] = useState<'pending' | 'history'>('pending')
   const [until, setUntil] = useState(today)
@@ -33,7 +33,7 @@ export function WagesPage() {
   const clearOf = new Map(wageClears.flatMap((c) => c.keys.map((k) => [k, c] as const)))
   const pending = tab === 'pending'
   const rows = staff.map((s) => {
-    const days = wageDays(orders, s, services).filter((d) =>
+    const days = wageDays(orders, s, services, staffTypes).filter((d) =>
       pending ? d.date <= until && !clearOf.has(d.key) : d.date >= range.from && d.date <= range.to && clearOf.has(d.key),
     )
     return { s, days, total: days.reduce((sum, d) => sum + d.payable, 0) }
@@ -47,7 +47,8 @@ export function WagesPage() {
   const items = days.flatMap((d) => d.items)
   const commission = days.reduce((sum, d) => sum + d.commission, 0)
   const topup = days.reduce((sum, d) => sum + d.topup, 0)
-  const total = commission + topup
+  const requestFee = days.reduce((sum, d) => sum + d.requestFee, 0)
+  const total = commission + topup + requestFee
   const byService = [...items.reduce((m, i) => m.set(itemName(i, services), (m.get(itemName(i, services)) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b, 'th'))
   const firstDate = days.reduce((min, d) => (d.date < min ? d.date : min), today)
 
@@ -93,11 +94,11 @@ export function WagesPage() {
               <span className="flex-1 font-medium">ทุกคน</span>
               {pending && <Owed amount={rows.reduce((sum, r) => sum + r.total, 0)} />}
             </button>
-            {types.map((t) => {
-              const group = listed.filter((r) => r.s.type === t)
+            {staffTypes.map((t) => {
+              const group = listed.filter((r) => r.s.typeId === t.id)
               return group.length === 0 ? null : (
-                <div key={t} className="mb-3">
-                  <h2 className="mb-1 px-1 text-xs font-medium text-ink/55">{t}</h2>
+                <div key={t.id} className="mb-3">
+                  <h2 className="mb-1 px-1 text-xs font-medium text-ink/55">{t.name}</h2>
                   {group.map((r) => (
                     <button
                       key={r.s.id}
@@ -133,8 +134,9 @@ export function WagesPage() {
                         <span className="text-sm">ค่ามือที่ต้องจ่าย <b className="text-base text-wood-800">฿{baht(d.payable)}</b></span>
                       </div>
                       <p className="mt-1 text-right text-xs text-ink/55">
-                        ประกันมือต่อวัน ฿{baht(guaranteeFor(picked.s.type))} · ค่ามือรวม ฿{baht(d.commission)}
+                        ประกันมือต่อวัน ฿{baht(typeOf(staffTypes, picked.s)?.guarantee ?? 0)} · ค่ามือรวม ฿{baht(d.commission)}
                         {d.topup > 0 && <> · เติมให้ถึงประกัน ฿{baht(d.topup)}</>}
+                        {d.requestFee > 0 && <> · ค่ารีเควส ฿{baht(d.requestFee)}</>}
                       </p>
                       <ul className="mt-1 divide-y divide-wood-100/70">
                         {d.items.map((i) => (
@@ -181,9 +183,10 @@ export function WagesPage() {
             </ul>
 
             <dl className="space-y-1.5 rounded-xl bg-wood-50 p-4 text-sm">
-              {picked && <Line label="ประกันมือต่อวัน" value={guaranteeFor(picked.s.type)} />}
+              {picked && <Line label="ประกันมือต่อวัน" value={typeOf(staffTypes, picked.s)?.guarantee ?? 0} />}
               <Line label="ค่ามือ" value={commission} />
               <Line label="ส่วนต่างประกันมือ" value={topup} />
+              <Line label="ค่ารีเควส" value={requestFee} />
               <div className="flex items-baseline justify-between border-t border-wood-200 pt-2 text-base font-semibold text-wood-800">
                 <dt>{pending ? 'ค่ามือที่ต้องจ่าย' : 'จ่ายแล้วรวม'}</dt>
                 <dd className="tabular-nums">฿{baht(total)}</dd>
