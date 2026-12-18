@@ -516,3 +516,22 @@ export interface Shop {
   /** index = วันในสัปดาห์ 0 = อาทิตย์ */
   hours: DayHours[]
 }
+
+export type Role = 'owner' | 'manager' | 'staff'
+
+/** ผู้มีสิทธิ์เข้าใช้ระบบ (คนละอย่างกับ Staff = หมอนวด) — ยังไม่มีผลปิดกั้นหน้าใด */
+export interface User {
+  id: string
+  userId: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  role: Role
+  active: boolean
+  /** data URL */
+  photo?: string
+  // shortcut: จำแค่ว่าตั้งแล้ว ไม่เก็บค่ารหัส — การเก็บ (hash) และตรวจรหัสเป็นหน้าที่ backend
+  passwordSet: boolean
+  pinSet: boolean
+}

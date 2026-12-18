@@ -7,7 +7,8 @@ import { samePhone } from '../lib/customer'
 import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import { userErrors, userGuard } from '../lib/user'
+import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -90,6 +91,11 @@ interface Store {
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
+  /** ผู้มีสิทธิ์เข้าใช้ระบบ (รวมที่พักงาน) */
+  users: User[]
+  currentUserId: string
+  saveUser: (u: User) => string | null
+  deleteUser: (id: string) => string | null
   /** ช่องทางการจอง (รวมที่ปิดใช้งาน) — walkin เป็นช่องทางประจำร้าน แก้/ลบไม่ได้ */
   channels: Channel[]
   saveChannel: (c: Channel) => string | null
@@ -152,6 +158,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [floors, setFloors] = useState(mock.floors)
   const [nationalities, setNationalities] = useState(mock.nationalities)
   const [channels, setChannels] = useState(mock.channels)
+  const [users, setUsers] = useState(mock.users)
   const [payChannels, setPayChannels] = useState(mock.payChannels)
   const [occupations, setOccupations] = useState(mock.occupations)
   const [rooms, setRooms] = useState(mock.rooms)
@@ -497,6 +504,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return staff.filter((s) => worksOn(s, date) || booked.has(s.id))
     },
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
+    users,
+    currentUserId: mock.currentUserId,
+    saveUser: (u) => {
+      const old = users.find((x) => x.id === u.id)
+      const err = Object.values(userErrors(u, users))[0] ?? (old ? userGuard(old, u, users, mock.currentUserId) : null)
+      if (err) return err
+      const next: User = { ...u, userId: u.userId.trim(), firstName: u.firstName.trim(), lastName: u.lastName.trim(), email: u.email.trim(), phone: u.phone.replace(/[\s-]/g, '') }
+      setUsers((all) => (old ? all.map((x) => (x.id === u.id ? next : x)) : [...all, next]))
+      return null
+    },
+    deleteUser: (id) => {
+      const old = users.find((x) => x.id === id)
+      if (!old) return null
+      const err = userGuard(old, null, users, mock.currentUserId)
+      if (err) return err
+      setUsers((all) => all.filter((x) => x.id !== id))
+      return null
+    },
     channels,
     saveChannel: (c) => {
       const old = channels.find((x) => x.id === c.id)

@@ -2,7 +2,7 @@
 import { addDays, todayISO } from '../lib/format'
 import { issueVouchers } from '../lib/package'
 import { allDays } from '../lib/staff'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, PayChannel, ReceiptSettings, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, User, PayChannel, ReceiptSettings, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -250,6 +250,13 @@ export const defaultShop: Shop = {
   info: { code: '0001', name: 'Thai Spine', branch: 'สาขาหลัก', email: 'hello@example.com', phone: '0812345678', facebook: '', lineId: 'thaispine', address: '123 ถนนตัวอย่าง ตำบลตัวอย่าง อำเภอเมือง จังหวัดตัวอย่าง 10000' },
   hours: Array.from({ length: 7 }, () => ({ open: true, from: 10 * 60, to: 24 * 60 })),
 }
+
+export const users: User[] = [
+  { id: 'u1', userId: 'owner', firstName: 'สมหญิง', lastName: 'ตัวอย่าง', email: 'owner@example.com', phone: '0800000001', role: 'owner', active: true, passwordSet: true, pinSet: true },
+  { id: 'u2', userId: 'nam', firstName: 'น้ำ', lastName: 'ตัวอย่าง', email: 'nam@example.com', phone: '0800000002', role: 'manager', active: true, passwordSet: true, pinSet: true },
+]
+/** ผู้ใช้ที่ล็อกอินอยู่ (จำลอง จนกว่าจะมีระบบล็อกอิน) */
+export const currentUserId = 'u2'
 
 export const defaultReceipt: ReceiptSettings = {
   nameTh: defaultShop.info.name, addressTh: defaultShop.info.address, nameEn: 'Thai Spine', addressEn: '123 Example Road, Example District, Example Province 10000',

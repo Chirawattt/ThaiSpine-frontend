@@ -1,9 +1,10 @@
-import { BedDouble, ContactRound, Headset, Receipt, CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, TicketPercent, UserRound, UserCheck, Users, Wallet, WalletCards } from 'lucide-react'
+import { BedDouble, ContactRound, Headset, ShieldCheck, Receipt, CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, TicketPercent, UserRound, UserCheck, Users, Wallet, WalletCards } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { drawerCash } from '@/lib/cashier'
 import { baht } from '@/lib/format'
+import { roleLabel } from '@/lib/user'
 import { OpenShiftModal } from '../features/cashier/OpenShiftModal'
 import { useStore } from '../mock/store'
 
@@ -41,6 +42,7 @@ const menu: MenuItem[] = [
       { to: '/settings/customers', label: 'ลูกค้า', icon: ContactRound },
       { to: '/settings/receipt', label: 'ใบเสร็จ/ใบกำกับภาษี', icon: Receipt },
       { to: '/settings/channels', label: 'ช่องทางการจอง/รับเงิน', icon: Headset },
+      { to: '/settings/users', label: 'สิทธิ์เข้าใช้', icon: ShieldCheck },
     ],
   },
 ]
@@ -48,7 +50,8 @@ const menu: MenuItem[] = [
 const KEY = 'thaispine.sidebar'
 
 export function Layout() {
-  const { shiftPrompt, shift, withShift } = useStore()
+  const { shiftPrompt, shift, withShift, users, currentUserId } = useStore()
+  const me = users.find((u) => u.id === currentUserId)
   const { pathname } = useLocation()
   // ผู้ใช้กาง/หุบเองเป็นหลัก ไม่งั้นกางตามหมวดที่อยู่
   const [manual, setManual] = useState<Record<string, boolean>>({})
@@ -188,7 +191,7 @@ export function Layout() {
         </div>
 
         <div className={`border-t border-white/10 py-3 text-xs ${open ? 'px-5' : 'flex justify-center'}`}>
-          {open && <div className="font-medium text-white">น้ำ (ผู้จัดการ)</div>}
+          {open && me && <div className="truncate font-medium text-white">{me.firstName} ({roleLabel[me.role]})</div>}
           <button
             className={`mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg text-wood-200 hover:text-white ${open ? '' : 'justify-center px-3 hover:bg-white/8'}`}
             title="สลับผู้ใช้"
