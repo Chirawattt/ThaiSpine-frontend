@@ -111,7 +111,8 @@ try {
   assert.ok(receiptErrors({ ...base, taxId: '123' }).taxId, 'เลขภาษีไม่ครบ 13 หลัก')
   assert.ok(receiptErrors({ ...base, kind: 'taxInvoice' }).taxId, 'ใบกำกับภาษีต้องมีเลขภาษี')
   assert.equal(receiptErrors({ ...base, kind: 'taxInvoice', taxId: '1234567890123' }).taxId, undefined)
-  const { userErrors, userGuard, secretError, matchesUser } = await server.ssrLoadModule('/src/lib/user.ts')
+  const { userErrors, userGuard, secretError, matchesUser, permissions } = await server.ssrLoadModule('/src/lib/user.ts')
+  assert.deepEqual(permissions.map((p) => p.roles.join()), ['owner,manager,staff', 'owner,manager', 'owner'], 'สิทธิ์ตามต้นแบบ')
   const user = (id, role, extra) => ({ id, userId: id, firstName: 'ก', lastName: 'ข', email: `${id}@example.com`, phone: `08000000${id.slice(1)}`, role, active: true, passwordSet: true, pinSet: true, ...extra })
   const boss = user('u01', 'owner'), desk = user('u02', 'manager')
   const team = [boss, desk]

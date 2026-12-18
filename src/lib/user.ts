@@ -4,6 +4,13 @@ import { samePhone } from './customer'
 export const roleLabel: Record<Role, string> = { owner: 'เจ้าของ', manager: 'ผู้จัดการ', staff: 'พนักงานทั่วไป' }
 export const roles = Object.keys(roleLabel) as Role[]
 
+/** สิทธิ์ของแต่ละประเภท (ตามต้นแบบ) — ใช้แสดงผลเท่านั้น ยังไม่ปิดกั้นอะไร */
+export const permissions: { label: string; roles: Role[] }[] = [
+  { label: 'ดูข้อมูลร้าน', roles: ['owner', 'manager', 'staff'] },
+  { label: 'แก้ไขข้อมูลร้าน', roles: ['owner', 'manager'] },
+  { label: 'ให้สิทธิ์', roles: ['owner'] },
+]
+
 export const PIN_LENGTH = 4
 
 export type UserField = 'userId' | 'firstName' | 'lastName' | 'email' | 'phone' | 'password' | 'pin'

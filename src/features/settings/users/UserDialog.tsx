@@ -1,4 +1,4 @@
-import { CircleCheck, ImageUp, KeyRound, Trash2 } from 'lucide-react'
+import { Check, CircleCheck, ImageUp, KeyRound, Trash2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Modal } from '@/components/Modal'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { readLogo } from '@/lib/channel'
-import { roleLabel, roles, userErrors, type UserField } from '@/lib/user'
+import { permissions, roleLabel, roles, userErrors, type UserField } from '@/lib/user'
 import { useStore } from '@/mock/store'
 import type { Role, User } from '@/types'
 import { PasswordDialog, PinDialog } from './SecretDialogs'
@@ -90,6 +90,17 @@ export function UserDialog({ user, onClose }: { user?: User; onClose: () => void
             <SelectTrigger id="us-role" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{roleLabel[r]}</SelectItem>)}</SelectContent>
           </Select>
+          <ul className="flex flex-wrap gap-2" aria-label={`สิ่งที่${roleLabel[u.role]}ทำได้`}>
+            {permissions.map((p) => {
+              const yes = p.roles.includes(u.role)
+              return (
+                <li key={p.label} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm ${yes ? 'bg-leaf-100 text-leaf-600' : 'border border-dashed border-wood-200 text-ink/60'}`}>
+                  {yes ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}
+                  <span className="sr-only">{yes ? 'ได้: ' : 'ไม่ได้: '}</span>{p.label}
+                </li>
+              )
+            })}
+          </ul>
         </Field>
         {secret('password', 'รหัสผ่าน', u.passwordSet)}
         {secret('pin', 'รหัส PIN', u.pinSet)}
