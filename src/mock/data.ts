@@ -2,7 +2,7 @@
 import { addDays, todayISO } from '../lib/format'
 import { issueVouchers } from '../lib/package'
 import { allDays } from '../lib/staff'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerPackage, Floor, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -135,8 +135,9 @@ const seed: Order[] = [
 ]
 
 export const ageRanges = ['ต่ำกว่า 20', '20–29', '30–39', '40–49', '50 ขึ้นไป']
-export const nationalities = ['ไทย', 'จีน', 'ญี่ปุ่น', 'เกาหลี', 'อินเดีย', 'รัสเซีย', 'อเมริกัน', 'อังกฤษ', 'เยอรมัน', 'ฝรั่งเศส', 'อื่น ๆ']
-export const occupations = ['พนักงานบริษัท', 'ธุรกิจส่วนตัว', 'ข้าราชการ', 'นักเรียน/นักศึกษา', 'เกษียณ', 'อื่น ๆ']
+const options = (prefix: string, names: string[]): CustomerOption[] => names.map((name, i) => ({ id: `${prefix}${i + 1}`, name, active: true }))
+export const nationalities = options('na', ['ไทย', 'จีน', 'ญี่ปุ่น', 'เกาหลี', 'อินเดีย', 'รัสเซีย', 'อเมริกัน', 'อังกฤษ', 'เยอรมัน', 'ฝรั่งเศส', 'อื่น ๆ'])
+export const occupations = options('oc', ['พนักงานบริษัท', 'ธุรกิจส่วนตัว', 'ข้าราชการ', 'นักเรียน/นักศึกษา', 'เกษียณ', 'อื่น ๆ'])
 // รหัสสมาชิก = ปี ค.ศ. + เลขรัน 4 หลัก
 export const memberCodeFor = (n: number) => `${TODAY.slice(0, 4)}${String(n).padStart(4, '0')}`
 

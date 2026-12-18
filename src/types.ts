@@ -323,6 +323,15 @@ export interface CustomerNote {
 }
 
 // architecture 5.7 — ยอดซื้อ/จำนวนครั้ง/มาล่าสุด คำนวณจากออเดอร์ (ฝั่ง backend จะ cache ไว้)
+/** ตัวเลือกของลูกค้าที่ร้านตั้งเอง (สัญชาติ/อาชีพ) — ลูกค้าเก็บเป็นชื่อ ปิดใช้งาน = ไม่ขึ้นให้เลือกใหม่ แต่ลูกค้าเดิมยังเห็นค่าเดิม */
+export interface CustomerOption {
+  id: string
+  name: string
+  active: boolean
+}
+
+export type OptionKind = 'nationality' | 'occupation'
+
 export interface Customer {
   id: string
   memberCode: string

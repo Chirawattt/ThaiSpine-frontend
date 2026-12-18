@@ -1,4 +1,4 @@
-import { BedDouble, CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, TicketPercent, UserRound, UserCheck, Users, Wallet, WalletCards } from 'lucide-react'
+import { BedDouble, ContactRound, CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, TicketPercent, UserRound, UserCheck, Users, Wallet, WalletCards } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
@@ -38,6 +38,7 @@ const menu: MenuItem[] = [
       { to: '/settings/packages', label: 'แพ็กเกจ / วอเชอร์', icon: WalletCards },
       { to: '/settings/staff', label: 'หมอนวด', icon: UserRound },
       { to: '/settings/rooms', label: 'ห้องนวด', icon: BedDouble },
+      { to: '/settings/customers', label: 'ลูกค้า', icon: ContactRound },
     ],
   },
 ]

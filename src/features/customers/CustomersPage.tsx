@@ -9,7 +9,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { customerStats, fullName, genderLabel } from '@/lib/customer'
 import { baht, hhmm, thaiDateShort, todayISO } from '@/lib/format'
 import { ALL, downloadCsv, useDataTable, type Column } from '@/lib/table'
-import { ageRanges, nationalities } from '@/mock/data'
+import { ageRanges } from '@/mock/data'
 import { useStore } from '@/mock/store'
 import type { Customer, Gender } from '@/types'
 import { CustomerDialog } from './CustomerDialog'
@@ -41,7 +41,7 @@ const columns: Column<Row>[] = [
 ]
 
 export function CustomersPage() {
-  const { customers, orders } = useStore()
+  const { customers, orders, nationalities } = useStore()
   const navigate = useNavigate()
   const today = todayISO()
   const [q, setQ] = useState('')
@@ -105,7 +105,7 @@ export function CustomersPage() {
           </div>
           <FilterSelect label="เพศ" value={gender} onChange={setGender} options={(Object.keys(genderLabel) as Gender[]).map((g) => [g, genderLabel[g]])} />
           <FilterSelect label="อายุ" value={age} onChange={setAge} options={ageRanges.map((a) => [a, a])} />
-          <FilterSelect label="สัญชาติ" value={nation} onChange={setNation} options={nationalities.map((n) => [n, n])} />
+          <FilterSelect label="สัญชาติ" value={nation} onChange={setNation} options={nationalities.map((n) => [n.name, n.name])} />
           <Toggle variant="chip" pressed={birthMonth} onPressedChange={setBirthMonth}>
             <Cake /> เกิดเดือนนี้
           </Toggle>

@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { genderLabel } from '@/lib/customer'
 import { parseISO, thaiDateLong, toISODate, todayISO } from '@/lib/format'
-import { ageRanges, nationalities, occupations } from '@/mock/data'
+import { ageRanges } from '@/mock/data'
 import { useStore, type NewCustomer } from '@/mock/store'
 import type { Customer, Gender } from '@/types'
 
@@ -30,7 +30,9 @@ const ageFromBirthday = (iso: string) => {
 
 /** สร้างลูกค้าใหม่ (ไม่ส่ง customer) หรือแก้ไขลูกค้าเดิม */
 export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Customer; onClose: () => void; onSaved?: (id: string) => void }) {
-  const { addCustomer, updateCustomer, settings } = useStore()
+  const { addCustomer, updateCustomer, settings, nationalities, occupations } = useStore()
+  // ตัวเลือกที่ปิดใช้งานแล้วไม่ขึ้นให้เลือก ยกเว้นค่าที่ลูกค้าคนนี้ใช้อยู่
+  const pick = (list: typeof nationalities, current?: string) => list.filter((o) => o.active || o.name === current).map((o) => o.name)
   const [f, setF] = useState<Form>(() => ({ ...customer, nickname: customer?.nickname ?? '', note: '' }))
   const [errors, setErrors] = useState<Errors>({})
   const extraKeys = ['firstName', 'lastName', 'birthday', 'occupation', 'email', 'taxId', 'address', 'lineId'] as const
@@ -106,7 +108,7 @@ export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Cust
               {errors.gender && <FieldError>{errors.gender}</FieldError>}
             </FieldSet>
             <PickOne id="cu-age" label="ช่วงอายุ" value={f.ageRange} options={ageRanges} onChange={(ageRange) => set({ ageRange })} />
-            <PickOne id="cu-nation" label="สัญชาติ" value={f.nationality} options={nationalities} onChange={(nationality) => set({ nationality })} />
+            <PickOne id="cu-nation" label="สัญชาติ" value={f.nationality} options={pick(nationalities, f.nationality)} onChange={(nationality) => set({ nationality })} />
           </div>
 
           <button
@@ -134,7 +136,7 @@ export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Cust
                 <FieldLabel htmlFor="cu-birthday">วันเกิด</FieldLabel>
                 <BirthdayPicker id="cu-birthday" value={f.birthday} onChange={(birthday) => set({ birthday, ageRange: ageFromBirthday(birthday) })} />
               </Field>
-              <PickOne id="cu-job" label="อาชีพ" value={f.occupation} options={occupations} onChange={(occupation) => set({ occupation })} />
+              <PickOne id="cu-job" label="อาชีพ" value={f.occupation} options={pick(occupations, f.occupation)} onChange={(occupation) => set({ occupation })} />
               <Field data-invalid={!!errors.email}>
                 <FieldLabel htmlFor="cu-email">อีเมล</FieldLabel>
                 <Input id="cu-email" type="email" inputMode="email" {...text('email')} {...err('email')} />

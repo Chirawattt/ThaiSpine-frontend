@@ -35,3 +35,5 @@ export function customerStats(c: Customer, orders: Order[], today: string) {
     orders: orders.filter((o) => o.packageSale?.customerId === c.id || o.guests.some((g) => g.customerId === c.id)),
   }
 }
+
+export const optionLabel: Record<'nationality' | 'occupation', string> = { nationality: 'สัญชาติ', occupation: 'อาชีพ' }

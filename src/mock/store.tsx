@@ -7,7 +7,7 @@ import { samePhone } from '../lib/customer'
 import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, Bed, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { AppSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -88,6 +88,12 @@ interface Store {
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
+  /** สัญชาติ/อาชีพที่ร้านตั้งไว้ (รวมที่ปิดใช้งาน) */
+  nationalities: CustomerOption[]
+  occupations: CustomerOption[]
+  /** เพิ่ม/แก้ (id เดิม = แก้ — เปลี่ยนชื่อแล้วลูกค้าที่ใช้ชื่อเดิมเปลี่ยนตาม) · ลบได้เฉพาะที่ไม่มีลูกค้าใช้ */
+  saveCustomerOption: (kind: OptionKind, o: CustomerOption) => string | null
+  deleteCustomerOption: (kind: OptionKind, id: string) => string | null
   floors: Floor[]
   rooms: Room[]
   beds: Bed[]
@@ -134,6 +140,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [staff, setStaff] = useState(mock.staff)
   const [staffTypes, setStaffTypes] = useState(mock.staffTypes)
   const [floors, setFloors] = useState(mock.floors)
+  const [nationalities, setNationalities] = useState(mock.nationalities)
+  const [occupations, setOccupations] = useState(mock.occupations)
   const [rooms, setRooms] = useState(mock.rooms)
   const [beds, setBeds] = useState(mock.beds)
   const [commissionRules, setCommissionRules] = useState<CommissionRules>({ mode: 'all', rates: {} })
@@ -474,6 +482,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return staff.filter((s) => worksOn(s, date) || booked.has(s.id))
     },
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
+    nationalities,
+    occupations,
+    saveCustomerOption: (kind, o) => {
+      const list = kind === 'nationality' ? nationalities : occupations
+      const old = list.find((x) => x.id === o.id)
+      const name = o.name.trim()
+      if (!name) return kind === 'nationality' ? 'กรอกสัญชาติ' : 'กรอกอาชีพ'
+      if (list.some((x) => x.id !== o.id && x.name === name)) return 'มีชื่อนี้แล้ว'
+      const set = kind === 'nationality' ? setNationalities : setOccupations
+      set((all) => (old ? all.map((x) => (x.id === o.id ? { ...o, name } : x)) : [...all, { ...o, name }]))
+      // ลูกค้าเก็บเป็นชื่อ — เปลี่ยนชื่อแล้วต้องตามไปแก้ ไม่งั้นตัวกรอง/รายงานแตกเป็นสองกลุ่ม
+      if (old && old.name !== name) setCustomers((all) => all.map((c) => (c[kind] === old.name ? { ...c, [kind]: name } : c)))
+      return null
+    },
+    deleteCustomerOption: (kind, id) => {
+      const o = (kind === 'nationality' ? nationalities : occupations).find((x) => x.id === id)
+      if (!o) return null
+      const n = customers.filter((c) => c[kind] === o.name).length
+      if (n) return `มีลูกค้า ${n} คนใช้ “${o.name}” อยู่ ลบไม่ได้ — ปิดใช้งานแทน`
+      ;(kind === 'nationality' ? setNationalities : setOccupations)((all) => all.filter((x) => x.id !== id))
+      return null
+    },
     floors,
     rooms,
     beds,
