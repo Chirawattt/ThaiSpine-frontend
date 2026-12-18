@@ -84,7 +84,7 @@ interface Store {
   saveProduct: (p: Product) => void
   deleteProduct: (id: string) => string | null
   /** ขายสินค้าอย่างเดียว: สร้างออเดอร์ที่ชำระแล้ว + ตัดสต็อก + เงินสดเข้าลิ้นชัก — คืนข้อความถ้าทำไม่ได้ */
-  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[], use?: WalletUse) => string | null
+  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[], use?: WalletUse, info?: Pick<Order, 'buyer' | 'phone' | 'note' | 'payNote'>) => string | null
   saveProductGroup: (g: ProductGroup) => string | null
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
@@ -410,7 +410,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setProducts((all) => all.filter((x) => x.id !== id))
       return null
     },
-    sellProducts: (lines, payments, use = {}) => {
+    sellProducts: (lines, payments, use = {}, info) => {
       const picked = lines.filter((l) => l.qty > 0)
       if (!picked.length) return 'ยังไม่ได้เลือกสินค้า'
       const found = picked.map((l) => ({ l, p: products.find((x) => x.id === l.productId) }))
@@ -425,7 +425,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const { used, discount } = applied
       payments = payments.filter((x) => x.amount > 0)
       if (payments.reduce((s, x) => s + x.amount, 0) !== orderTotal({ ...draft, discount }) - used.reduce((s, r) => s + r.amount, 0)) return 'ยอดชำระไม่ตรงกับยอดขาย'
-      createSale({ discount, redemptions: used.length ? used : undefined, products: sold }, payments, 'สินค้า')
+      createSale({ ...info, discount, redemptions: used.length ? used : undefined, products: sold }, payments, 'สินค้า')
       consume(used, discount)
       setProducts((all) => all.map((p) => { const f = found.find((x) => x.p?.id === p.id); return f ? { ...p, stock: p.stock - f.l.qty } : p }))
       return null

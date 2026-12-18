@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Toggle } from '@/components/ui/toggle'
 import { StaffAvatar } from '@/components/StaffAvatar'
+import { LinkedChip } from '@/features/customers/LinkedChip'
 import { addonsFor, toItemAddons } from '@/lib/addon'
 import { itemStarts, type GuestDraft, type ItemDraft } from '@/lib/booking'
-import { genderLabel } from '@/lib/customer'
 import { baht, hhmm } from '@/lib/format'
 import { placeOf } from '@/lib/room'
 import { useStore } from '@/mock/store'
@@ -47,11 +47,7 @@ export function GuestCard({ guest, index, start, linked, active, onFocus, onGues
         <Input className="w-40" inputMode="tel" aria-label={`เบอร์โทรลูกค้าคนที่ ${no}`} placeholder="เบอร์โทร" value={guest.phone} onChange={(e) => onGuest({ phone: e.target.value })} />
         <Input className="w-44" aria-label={`ชื่อลูกค้าคนที่ ${no}`} placeholder={linked?.nickname ?? 'ชื่อ / ชื่อเล่น'} value={guest.name} onChange={(e) => onGuest({ name: e.target.value })} />
         {linked ? (
-          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-leaf-100 pr-1 pl-2.5 text-sm">
-            <UserRound className="size-4 text-leaf-600" aria-hidden />
-            {[linked.nickname, linked.gender && genderLabel[linked.gender], linked.ageRange, linked.nationality].filter(Boolean).join(' · ')}
-            <button type="button" className={clear} aria-label={`ยกเลิกการผูกลูกค้าคนที่ ${no}`} onClick={() => onGuest({ customerId: undefined, phone: '' })}><X className="size-4" /></button>
-          </span>
+          <LinkedChip customer={linked} label={`ยกเลิกการผูกลูกค้าคนที่ ${no}`} onClear={() => onGuest({ customerId: undefined, phone: '' })} />
         ) : (
           <Button variant="outline" size="icon" aria-label={`สร้างลูกค้าใหม่สำหรับคนที่ ${no}`} title="สร้างลูกค้าใหม่" onClick={onNewCustomer}><UserPlus /></Button>
         )}

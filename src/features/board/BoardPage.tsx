@@ -8,7 +8,6 @@ import { hhmm, isISODate, paymentStatus, todayISO } from '../../lib/format'
 import { typeName } from '../../lib/staff'
 import { useStore, type MovePatch } from '../../mock/store'
 import { PaymentModal } from '../payment/PaymentModal'
-import { SellProductsModal } from '../payment/SellProductsModal'
 import { SellVoucherModal, SoldCodesModal } from '../payment/SellVoucherModal'
 import { statusDot } from '../../lib/labels'
 import { bedLive, placeOf } from '../../lib/room'
@@ -30,8 +29,6 @@ export function BoardPage() {
   const [view, setView] = useState<'staff' | 'bed'>(settings.boardView)
   const navigate = useNavigate()
   const [selected, setSelected] = useState<string | null>(null)
-  const [selling, setSelling] = useState(false)
-  const [sale, setSale] = useState<{ productId: string; qty: number }[] | null>(null)
   // ขายวอเชอร์: {} = เลือก · {campaignId} = ชำระเงิน
   const [voucher, setVoucher] = useState<{ campaignId?: string } | null>(null)
   const [codes, setCodes] = useState<string[] | null>(null)
@@ -112,7 +109,7 @@ export function BoardPage() {
           ))}
         </ToggleGroup>
 
-        <Button variant="outline" onClick={() => withShift(() => setSelling(true))}>
+        <Button variant="outline" onClick={() => withShift(() => navigate('/sale'))}>
           <ShoppingBag /> ขายสินค้า
         </Button>
         <Button variant="outline" onClick={() => withShift(() => setVoucher({}))}>
@@ -148,8 +145,6 @@ export function BoardPage() {
           onClose={() => setSelected(null)}
         />
       )}
-      {selling && <SellProductsModal onClose={() => setSelling(false)} onNext={(l) => { setSelling(false); setSale(l) }} />}
-      {sale && <PaymentModal sale={sale} onClose={() => setSale(null)} />}
       {voucher && !voucher.campaignId && <SellVoucherModal onPick={(campaignId) => setVoucher({ campaignId })} onClose={() => setVoucher(null)} />}
       {voucher?.campaignId && <PaymentModal voucherSale={{ campaignId: voucher.campaignId }} onSold={setCodes} onClose={() => setVoucher(null)} />}
       {codes && <SoldCodesModal codes={codes} onClose={() => setCodes(null)} />}

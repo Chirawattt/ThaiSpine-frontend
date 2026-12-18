@@ -20,7 +20,6 @@ const leftText = (p: Wallet) => (p.kind === 'cash' ? `฿${baht(p.left)}` : p.ki
 export function BillAdjust({ bill }: { bill: Bill }) {
   const { services } = useStore()
   const { order, used } = bill
-  if (bill.buying) return null
   return (
     <div className="space-y-4 text-sm">
       {bill.discounts.length > 0 && (

@@ -13,7 +13,7 @@ export function toRow(o: Order, staff: Staff[], services: Service[], channels: C
     o,
     start,
     when: `${thaiDateShort(o.date)} ${hhmm(start)}`,
-    names: o.packageSale?.customerName ?? o.guests.map((g) => g.name).join(', '),
+    names: o.packageSale?.customerName ?? o.buyer?.name ?? o.guests.map((g) => g.name).join(', '),
     phone: o.phone ?? '',
     services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...uniq(items.flatMap((i) => (i.addons ?? []).map((a) => `+${a.name}`))), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`), ...(o.packageSale ? [`แพ็กเกจ ${o.packageSale.name}`] : []), ...(o.voucherSale ? [`วอเชอร์ ${o.voucherSale.name}`] : [])].join(', '),
     therapists: uniq(items.map((i) => staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ')).join(', '),

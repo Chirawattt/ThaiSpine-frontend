@@ -17,11 +17,11 @@ const row = 'flex min-h-14 w-full items-center gap-3 rounded-lg border bg-white 
 const rowState = (on: boolean) => (on ? 'border-primary bg-wood-50' : 'border-wood-200 hover:border-wood-600')
 const heading = 'mt-1 text-sm font-medium text-ink/60'
 
-function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function SearchBox({ value, onChange, label, onEnter }: { value: string; onChange: (v: string) => void; label: string; onEnter?: () => void }) {
   return (
     <div className="relative min-w-0 flex-1">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/50" aria-hidden />
-      <Input className="pl-9" type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input className="pl-9" type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && onEnter?.()} />
     </div>
   )
 }

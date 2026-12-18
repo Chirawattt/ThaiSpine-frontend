@@ -175,7 +175,17 @@ try {
   assert.ok(payBlock({ ...due, status: 'cancelled' }))
   assert.ok(payBlock({ ...due, status: 'no_show' }))
   assert.ok(payBlock(undefined))
-  console.log('package + voucher + wage + room + receipt + user + booking + payment rules ok')
+  const { customerStats, linkedCustomer } = await server.ssrLoadModule('/src/lib/customer.ts')
+  const people = [{ id: 'c1', phone: '081-111-1111' }, { id: 'c2', phone: '082-222-2222' }]
+  assert.equal(linkedCustomer(people, '0822222222', 'c1').id, 'c2', 'เบอร์ตรงมาก่อนคนที่เลือกไว้')
+  assert.equal(linkedCustomer(people, '', 'c1').id, 'c1')
+  assert.equal(linkedCustomer(people, '', undefined), undefined)
+  const goodsBill = { id: 's', date: '2026-12-12', status: 'completed', guests: [], payments: [], tip: 0, buyer: { customerId: 'c1', name: 'a' }, products: [{ id: 'l', productId: 'pr1', name: 'x', qty: 3, price: 4000 }], discount: { name: 'd', amount: 2000 } }
+  const stats = customerStats(people[0], [goodsBill, { ...goodsBill, id: 'x', status: 'cancelled' }], '2026-12-12')
+  assert.equal(stats.spent, 10000, 'ยอดซื้อรวมค่าสินค้าหลังหักส่วนลด ไม่นับบิลยกเลิก')
+  assert.equal(stats.visits, 0, 'ซื้อสินค้าอย่างเดียวไม่นับเป็นการมาใช้บริการ')
+  assert.equal(stats.orders.length, 2, 'บิลสินค้าขึ้นในประวัติของลูกค้า')
+  console.log('package + voucher + wage + room + receipt + user + booking + payment + customer rules ok')
 } finally {
   await server.close()
 }

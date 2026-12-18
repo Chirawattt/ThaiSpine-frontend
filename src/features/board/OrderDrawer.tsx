@@ -46,6 +46,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          {order.buyer && <p className="text-sm">ผู้ซื้อ {order.buyer.name}</p>}
           {order.phone && <p className="text-sm">โทร {order.phone}</p>}
           {order.note && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm">{order.note}</p>}
           {order.payNote && <p className="rounded-lg border border-wood-200 px-3 py-2 text-sm">หมายเหตุการชำระ: {order.payNote}</p>}

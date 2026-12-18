@@ -292,6 +292,8 @@ export interface Order {
   agencyRef?: string
   phone?: string
   status: OrderStatus
+  /** ผู้ซื้อของบิลขายสินค้า — ไม่ใช่ guests เพราะ guests = คนที่มาใช้บริการ */
+  buyer?: { customerId?: string; name: string }
   /** ขายสินค้าอย่างเดียว = guests ว่าง + มี products */
   guests: Guest[]
   products?: ProductLine[]

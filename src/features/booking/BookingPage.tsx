@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { addonsFor, toItemAddons } from '@/lib/addon'
 import { busySpans, draftProblem, draftSpans, firstSlot, itemStarts, overlaps, type GuestDraft, type ItemDraft, type Resource } from '@/lib/booking'
-import { samePhone } from '@/lib/customer'
+import { linkedCustomer } from '@/lib/customer'
 import { baht, DAY_END, DAY_START, hhmm, isISODate, nowMinutes, todayISO } from '@/lib/format'
 import { useStore } from '@/mock/store'
 import { DateNav } from '../board/DateNav'
@@ -88,8 +88,7 @@ export function BookingPage() {
   const channel = channels.find((c) => c.id === channelId)!
   const open = channels.filter((c) => c.active)
   const sameKind = open.filter((c) => c.kind === channel.kind)
-  // เบอร์ตรงมาก่อน (พิมพ์เบอร์คนอื่นทับ = เปลี่ยนลูกค้า) ไม่ตรงใครค่อยใช้คนที่เลือกไว้
-  const linkedOf = (g: GuestDraft) => customers.find((c) => samePhone(c.phone, g.phone)) ?? customers.find((c) => c.id === g.customerId)
+  const linkedOf = (g: GuestDraft) => linkedCustomer(customers, g.phone, g.customerId)
   const spansFor = (all: GuestDraft[], exceptKey: string) => (kind: Resource, id: string) => [...busySpans(orders, kind, id, date), ...draftSpans(all, start, kind, id, exceptKey)]
   const nameOf = (kind: Resource, id: string) => (kind === 'staffId' ? `หมอ${staff.find((s) => s.id === id)?.nickname}` : `เตียง ${beds.find((b) => b.id === id)?.name}`)
 

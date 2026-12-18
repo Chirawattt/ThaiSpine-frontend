@@ -4,20 +4,18 @@ import { Modal } from '../../components/Modal'
 import { baht, todayISO } from '../../lib/format'
 import { useStore } from '../../mock/store'
 import type { Order } from '../../types'
-import { BillAdjust, BillTotals, PayRows } from './BillParts'
+import { BillTotals, PayRows } from './BillParts'
 import { useBill } from './useBill'
 
-/** ขายสินค้า (sale) แพ็กเกจ (packageSale) หรือวอเชอร์ (voucherSale) — ออเดอร์สร้างตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่เกิดอะไร (ออเดอร์บริการจ่ายที่หน้า /payment/:id) */
-export function PaymentModal({ sale, packageSale, voucherSale, onSold, onClose }: { sale?: { productId: string; qty: number }[]; packageSale?: { planId: string; customerId: string }; voucherSale?: { campaignId: string }; onSold?: (codes: string[]) => void; onClose: () => void }) {
-  const { products, packagePlans, customers, voucherCampaigns, sellProducts, sellPackage, sellVoucher } = useStore()
+/** ขายแพ็กเกจ (packageSale) หรือวอเชอร์ (voucherSale) — ออเดอร์สร้างตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่เกิดอะไร (บริการจ่ายที่ /payment/:id, สินค้าที่ /sale) */
+export function PaymentModal({ packageSale, voucherSale, onSold, onClose }: { packageSale?: { planId: string; customerId: string }; voucherSale?: { campaignId: string }; onSold?: (codes: string[]) => void; onClose: () => void }) {
+  const { packagePlans, customers, voucherCampaigns, sellPackage, sellVoucher } = useStore()
   const blank: Order = { id: '', orderNo: '', date: todayISO(), channelId: 'walkin', status: 'completed', guests: [], payments: [], tip: 0 }
   const plan = packageSale && packagePlans.find((p) => p.id === packageSale.planId)!
   const campaign = voucherSale && voucherCampaigns.find((c) => c.id === voucherSale.campaignId)!
-  const order: Order = sale
-    ? { ...blank, orderNo: 'ขายสินค้า', products: sale.map((l) => { const p = products.find((x) => x.id === l.productId)!; return { id: l.productId, productId: l.productId, name: p.name, qty: l.qty, price: p.price } }) }
-    : plan
-      ? { ...blank, orderNo: 'ขายแพ็กเกจ', packageSale: { packageId: '', customerId: packageSale.customerId, customerName: customers.find((c) => c.id === packageSale.customerId)!.nickname, name: plan.name, price: plan.price } }
-      : { ...blank, orderNo: 'ขายวอเชอร์', voucherSale: { campaignId: campaign!.id, name: campaign!.name, price: campaign!.price, codes: [] } }
+  const order: Order = plan
+    ? { ...blank, orderNo: 'ขายแพ็กเกจ', packageSale: { packageId: '', customerId: packageSale.customerId, customerName: customers.find((c) => c.id === packageSale.customerId)!.nickname, name: plan.name, price: plan.price } }
+    : { ...blank, orderNo: 'ขายวอเชอร์', voucherSale: { campaignId: campaign!.id, name: campaign!.name, price: campaign!.price, codes: [] } }
   const bill = useBill(order)
 
   const confirm = () => {
@@ -27,8 +25,7 @@ export function PaymentModal({ sale, packageSale, voucherSale, onSold, onClose }
       const res = sellVoucher(voucherSale.campaignId, payments)
       if ('error' in res) err = res.error
       else onSold?.(res.codes)
-    } else if (sale) err = sellProducts(sale, payments, bill.use())
-    else err = sellPackage(packageSale!.planId, packageSale!.customerId, payments)
+    } else err = sellPackage(packageSale!.planId, packageSale!.customerId, payments)
     if (err) return void toast.error(err)
     toast.success('บันทึกการขายแล้ว')
     onClose()
@@ -52,14 +49,7 @@ export function PaymentModal({ sale, packageSale, voucherSale, onSold, onClose }
                 <span>฿{baht(order.voucherSale.price)}</span>
               </li>
             )}
-            {order.products?.map((l) => (
-              <li key={l.id} className="flex justify-between">
-                <span>{l.name} ×{l.qty}</span>
-                <span>฿{baht(l.qty * l.price)}</span>
-              </li>
-            ))}
           </ul>
-          <BillAdjust bill={bill} />
           <div className="border-t border-wood-100 pt-3">
             <BillTotals bill={bill} />
             <div className="flex justify-between pt-1 text-lg font-semibold"><span>ต้องชำระ</span><span>฿{baht(bill.due)}</span></div>

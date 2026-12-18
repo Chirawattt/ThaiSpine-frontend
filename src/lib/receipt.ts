@@ -58,7 +58,7 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
   const svcName = (id: string) => { const v = ctx.services.find((x) => x.id === id); return (lang === 'th' ? v?.name : v?.nameEn) ?? id }
   const cust = (id?: string) => ctx.customers.find((c) => c.id === id)
 
-  const guestName = (g: Order['guests'][number], n: number) => {
+  const guestName = (g: { name: string; customerId?: string }, n: number) => {
     const c = cust(g.customerId)
     const base = c ? (s.nameMode === 'real' ? [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname : c.nickname) : g.name
     if (s.customerInfo === 'none') return `${l.guest} ${n}`
@@ -80,7 +80,7 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
 
   // ยอดสินค้า/แพ็กเกจที่ขายรวมอยู่ใน grossTotal แล้ว (ดู format.ts) — assert ใน npm run check
   const wallets: Model['wallets'] = []
-  const custIds = new Set([...o.guests.map((g) => g.customerId), o.packageSale?.customerId].filter(Boolean) as string[])
+  const custIds = new Set([...o.guests.map((g) => g.customerId), o.packageSale?.customerId, o.buyer?.customerId].filter(Boolean) as string[])
   const pk = ctx.packages.filter((p) => custIds.has(p.customerId) && walletLive(p, o.date))
   if (pk.length) wallets.push({ title: l.pkg, rows: walletRows(pk, s.packageMode, lang) })
   const used = new Set((o.redemptions ?? []).map((r) => r.voucherId).filter(Boolean))
@@ -95,7 +95,8 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
     lang,
     no: o.orderNo,
     when: `${o.date.split('-').reverse().join('/')}${last ? ` ${clock(last.at)}` : ''}`,
-    customers: s.group === 'item' && s.customerInfo !== 'none' ? names.join(', ') : '',
+    // บิลขายสินค้าไม่มี guests → แสดงผู้ซื้อ
+    customers: s.customerInfo === 'none' ? '' : o.buyer ? guestName(o.buyer, 1) : s.group === 'item' ? names.join(', ') : '',
     groups,
     count: groups.reduce((n, g) => n + g.lines.length, 0),
     gross: grossTotal(o),

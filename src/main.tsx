@@ -6,6 +6,7 @@ import { AttendancePage } from './features/attendance/AttendancePage'
 import { BoardPage } from './features/board/BoardPage'
 import { BookingPage } from './features/booking/BookingPage'
 import { PaymentPage } from './features/payment/PaymentPage'
+import { SalePage } from './features/sale/SalePage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { GeneralPage } from './features/settings/GeneralPage'
 import { StorePage } from './features/settings/StorePage'
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
       { path: '/', element: <BoardPage /> },
       { path: '/booking', element: <BookingPage /> },
       { path: '/payment/:id', element: <PaymentPage /> },
+      { path: '/sale', element: <SalePage /> },
       { path: '/attendance', element: <AttendancePage /> },
       { path: '/history', element: <HistoryPage /> },
       { path: '/customers', element: <CustomersPage /> },
