@@ -30,7 +30,6 @@ export function BoardPage() {
   const [view, setView] = useState<'staff' | 'bed'>(settings.boardView)
   const navigate = useNavigate()
   const [selected, setSelected] = useState<string | null>(null)
-  const [paying, setPaying] = useState<string | null>(null)
   const [selling, setSelling] = useState(false)
   const [sale, setSale] = useState<{ productId: string; qty: number }[] | null>(null)
   // ขายวอเชอร์: {} = เลือก · {campaignId} = ชำระเงิน
@@ -147,10 +146,8 @@ export function BoardPage() {
         <OrderDrawer
           orderId={selected}
           onClose={() => setSelected(null)}
-          onPay={(id) => withShift(() => setPaying(id))}
         />
       )}
-      {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
       {selling && <SellProductsModal onClose={() => setSelling(false)} onNext={(l) => { setSelling(false); setSale(l) }} />}
       {sale && <PaymentModal sale={sale} onClose={() => setSale(null)} />}
       {voucher && !voucher.campaignId && <SellVoucherModal onPick={(campaignId) => setVoucher({ campaignId })} onClose={() => setVoucher(null)} />}

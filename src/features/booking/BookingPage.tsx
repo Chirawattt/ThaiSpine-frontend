@@ -14,7 +14,6 @@ import { baht, DAY_END, DAY_START, hhmm, isISODate, nowMinutes, todayISO } from 
 import { useStore } from '@/mock/store'
 import { DateNav } from '../board/DateNav'
 import { CustomerDialog } from '../customers/CustomerDialog'
-import { PaymentModal } from '../payment/PaymentModal'
 import { GuestCard, type Step } from './GuestCard'
 import { BedPicker, ServicePicker, StaffPicker } from './Pickers'
 
@@ -63,7 +62,6 @@ export function BookingPage() {
   const [note, setNote] = useState('')
   const [focus, setFocus] = useState<{ key: string; step: Step }>(() => ({ key: guests[0].items[0].key, step: 'service' }))
   const [creating, setCreating] = useState<string | null>(null)
-  const [paying, setPaying] = useState<string | null>(null)
   const [error, setError] = useState('')
   const saved = useRef(false)
   const picker = useRef<HTMLElement>(null)
@@ -101,8 +99,7 @@ export function BookingPage() {
   const total = items.reduce((s, i) => s + price(i), 0)
   const ends = Math.max(...guests.map((g) => start + g.items.reduce((s, i) => s + i.duration, 0)))
 
-  // บันทึกแล้วออเดอร์นี้จะ "ชน" ตัวเอง จึงไม่ต้องตรวจซ้ำตอนเปิดหน้าชำระ
-  const clash = paying ? null : draftProblem(guests, start, orders, date, nameOf)
+  const clash = draftProblem(guests, start, orders, date, nameOf)
   const needRef = channel.kind === 'agency' && settings.requireAgencyRef && !agencyRef.trim()
   const problem = clash ?? (needRef ? `กรอกรหัสอ้างอิง ${channel.name}` : null)
 
@@ -199,7 +196,8 @@ export function BookingPage() {
       if ('error' in res) return setError(res.error)
       saved.current = true
       toast.success('บันทึกการจองแล้ว')
-      if (pay) setPaying(res.id)
+      // replace: ย้อนจากหน้าชำระต้องไม่กลับมาใบจองเดิมแล้วบันทึกซ้ำ
+      if (pay) navigate(`/payment/${res.id}`, { replace: true, state: { from: boardPath } })
       else done()
     }
     // เปิดกะก่อนค่อยบันทึก: ถ้ายกเลิกการเปิดกะจะยังไม่มีออเดอร์ค้าง
@@ -315,8 +313,8 @@ export function BookingPage() {
           <span className="text-2xl font-bold">฿{baht(total)}</span>
           <p role="status" className={`text-sm ${error || (clash && items.every((i) => i.duration)) ? 'text-danger' : 'text-ink/60'}`}>{error || problem}</p>
         </div>
-        <Button variant="outline" size="lg" className="flex-1 sm:min-w-32 sm:flex-none" disabled={!!problem || !!paying} onClick={() => submit(false)}>บันทึก</Button>
-        <Button size="lg" className="flex-1 sm:min-w-40 sm:flex-none" disabled={!!problem || !!paying} onClick={() => submit(true)}>ชำระเงิน</Button>
+        <Button variant="outline" size="lg" className="flex-1 sm:min-w-32 sm:flex-none" disabled={!!problem} onClick={() => submit(false)}>บันทึก</Button>
+        <Button size="lg" className="flex-1 sm:min-w-40 sm:flex-none" disabled={!!problem} onClick={() => submit(true)}>ชำระเงิน</Button>
       </footer>
 
       {creating && (
@@ -326,7 +324,6 @@ export function BookingPage() {
           onClose={() => setCreating(null)}
         />
       )}
-      {paying && <PaymentModal orderId={paying} onClose={done} />}
       {blocker.state === 'blocked' && (
         <Modal title="ทิ้งใบจองนี้?" onClose={() => blocker.reset()}>
           <p className="px-5 py-4">ข้อมูลที่กรอกไว้ยังไม่ได้บันทึก</p>

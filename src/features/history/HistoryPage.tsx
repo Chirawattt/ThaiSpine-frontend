@@ -9,12 +9,11 @@ import { ALL, downloadCsv, useDataTable } from '@/lib/table'
 import { useStore } from '@/mock/store'
 import type { OrderStatus, PaymentStatus } from '@/types'
 import { OrderDrawer } from '../board/OrderDrawer'
-import { PaymentModal } from '../payment/PaymentModal'
 import { live, orderColumns, toRow } from './orderColumns'
 import { RangePicker } from './RangePicker'
 
 export function HistoryPage() {
-  const { orders, staff, services, channels, withShift } = useStore()
+  const { orders, staff, services, channels } = useStore()
   const today = todayISO()
   const [range, setRange] = useState({ from: today, to: today })
   const [q, setQ] = useState('')
@@ -23,7 +22,6 @@ export function HistoryPage() {
   const [channel, setChannel] = useState(ALL)
   const [staffId, setStaffId] = useState(ALL)
   const [selected, setSelected] = useState<string | null>(null)
-  const [paying, setPaying] = useState<string | null>(null)
 
   const query = q.trim().toLowerCase()
   const rows = orders
@@ -89,8 +87,7 @@ export function HistoryPage() {
         )}
       </div>
 
-      {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} onPay={(id) => withShift(() => setPaying(id))} />}
-      {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
+      {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} />}
     </div>
   )
 }

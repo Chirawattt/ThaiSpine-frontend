@@ -1,5 +1,6 @@
 import { MoveRight, Star } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -14,8 +15,9 @@ import { addonsFor, toItemAddons } from '../../lib/addon'
 import { AddonPicker } from '../booking/AddonPicker'
 import { ReceiptPrint } from './ReceiptPrint'
 
-export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onClose: () => void; onPay: (id: string) => void }) {
-  const { orders, staff, beds, services, addons, channels, payChannels, updateOrder, setItemAddons } = useStore()
+export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+  const { orders, staff, beds, services, addons, channels, payChannels, updateOrder, setItemAddons, withShift } = useStore()
+  const navigate = useNavigate()
   const [cancelling, setCancelling] = useState(false)
   const [printing, setPrinting] = useState(false)
   const [reason, setReason] = useState('')
@@ -46,6 +48,7 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           {order.phone && <p className="text-sm">โทร {order.phone}</p>}
           {order.note && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm">{order.note}</p>}
+          {order.payNote && <p className="rounded-lg border border-wood-200 px-3 py-2 text-sm">หมายเหตุการชำระ: {order.payNote}</p>}
 
           {order.guests.map((g, gi) => (
             <section key={g.id}>
@@ -158,13 +161,13 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
         <footer className="flex flex-wrap gap-2 border-t border-wood-100 px-5 py-3.5">
           {order.status === 'booked' && <Button variant="outline" onClick={() => set('in_service')}>เริ่มบริการ</Button>}
           {order.status === 'in_service' && <Button variant="outline" onClick={() => set('completed')}>จบบริการ</Button>}
-          {order.status === 'booked' && <Button variant="outline" onClick={() => set('no_show')}>ลูกค้าไม่มา</Button>}
+          {order.status === 'booked' && pay === 'unpaid' && <Button variant="outline" onClick={() => set('no_show')}>ลูกค้าไม่มา</Button>}
           {['booked', 'in_service'].includes(order.status) && pay === 'unpaid' && !cancelling && (
             <Button variant="destructive" onClick={() => setCancelling(true)}>ยกเลิก</Button>
           )}
           {pay === 'paid' && <Button variant="outline" onClick={() => setPrinting(true)}>พิมพ์ใบเสร็จ</Button>}
           {order.status !== 'cancelled' && order.status !== 'no_show' && pay !== 'paid' && (
-            <Button className="ml-auto" onClick={() => onPay(order.id)}>ชำระเงิน</Button>
+            <Button className="ml-auto" onClick={() => withShift(() => navigate(`/payment/${order.id}`))}>ชำระเงิน</Button>
           )}
         </footer>
       </SheetContent>

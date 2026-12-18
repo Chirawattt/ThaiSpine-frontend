@@ -8,6 +8,7 @@ import { samePhone } from '../lib/customer'
 import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
+import { payBlock } from '../lib/payment'
 import { userErrors, userGuard } from '../lib/user'
 import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
@@ -90,7 +91,7 @@ interface Store {
   /** คืนข้อความเหตุผลถ้าหมอในออเดอร์รับไม่ได้ (พักงาน/ทำบริการนี้ไม่ได้) */
   addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => { id: string } | { error: string }
   updateOrder: (id: string, patch: Partial<Order>) => void
-  pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
+  pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse, note?: string) => string | null
   setStaff: (s: Staff[]) => void
   /** ผู้มีสิทธิ์เข้าใช้ระบบ (รวมที่พักงาน) */
   users: User[]
@@ -463,9 +464,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return { id }
     },
     updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
-    pay: (id, payments, tip, use = {}) => {
+    pay: (id, payments, tip, use = {}, note) => {
       const order = orders.find((o) => o.id === id)
-      if (!order) return 'ไม่พบออเดอร์'
+      const blocked = payBlock(order)
+      if (!order || blocked) return blocked
       const applied = applyUse(order, use)
       if ('error' in applied) return applied.error!
       const { used, discount } = applied
@@ -477,7 +479,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setOrders((all) =>
         all.map((o) =>
           o.id === id
-            ? { ...o, tip: o.tip + tip, discount: discount ?? o.discount, redemptions: used.length ? [...(o.redemptions ?? []), ...used] : o.redemptions, payments: [...o.payments, ...payments.map((p, i) => ({ ...p, id: `p${Date.now()}${i}`, at }))] }
+            ? { ...o, tip: o.tip + tip, payNote: [o.payNote, note?.trim()].filter(Boolean).join(' · ') || undefined, discount: discount ?? o.discount, redemptions: used.length ? [...(o.redemptions ?? []), ...used] : o.redemptions, payments: [...o.payments, ...payments.map((p, i) => ({ ...p, id: `p${Date.now()}${i}`, at }))] }
             : o,
         ),
       )

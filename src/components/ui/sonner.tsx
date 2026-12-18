@@ -27,6 +27,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          // sonner ตั้งฟอนต์ระบบของตัวเองไว้ → ให้ใช้ฟอนต์ของแอป
+          fontFamily: "inherit",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

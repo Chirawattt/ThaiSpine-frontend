@@ -25,7 +25,6 @@ export function CustomerDetailPage() {
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
-  const [paying, setPaying] = useState<string | null>(null)
   // ขายแพ็กเกจ: {} = เลือกแผน · {planId} = ชำระเงิน
   const [selling, setSelling] = useState<{ planId?: string } | null>(null)
   const [tab, setTab] = useState<'orders' | 'packages'>('orders')
@@ -175,8 +174,7 @@ export function CustomerDetailPage() {
       </div>
 
       {editing && <CustomerDialog customer={c} onClose={() => setEditing(false)} />}
-      {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} onPay={(oid) => withShift(() => setPaying(oid))} />}
-      {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
+      {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} />}
       {selling && !selling.planId && <SellPackageModal customerName={c.nickname} onPick={(planId) => setSelling({ planId })} onClose={() => setSelling(null)} />}
       {selling?.planId && <PaymentModal packageSale={{ planId: selling.planId, customerId: c.id }} onClose={() => { setSelling(null); setTab('packages') }} />}
     </div>

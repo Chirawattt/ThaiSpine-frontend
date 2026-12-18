@@ -304,6 +304,8 @@ export interface Order {
   payments: Payment[]
   tip: number
   note?: string
+  /** หมายเหตุตอนรับเงิน */
+  payNote?: string
   cancelReason?: string
 }
 
