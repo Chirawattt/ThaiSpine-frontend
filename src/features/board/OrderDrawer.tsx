@@ -13,7 +13,7 @@ import { useStore } from '../../mock/store'
 import type { Item } from '../../types'
 import { addonsFor, toItemAddons } from '../../lib/addon'
 import { AddonPicker } from '../booking/AddonPicker'
-import { ReceiptPrint } from './ReceiptPrint'
+import { ReceiptModal } from '../payment/ReceiptModal'
 
 export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: () => void }) {
   const { orders, staff, beds, services, addons, channels, payChannels, updateOrder, setItemAddons, withShift } = useStore()
@@ -172,7 +172,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
           )}
         </footer>
       </SheetContent>
-      {printing && <ReceiptPrint order={order} onDone={() => setPrinting(false)} />}
+      {printing && <ReceiptModal order={order} onClose={() => setPrinting(false)} />}
     </Sheet>
   )
 }

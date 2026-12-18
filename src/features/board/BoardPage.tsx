@@ -7,8 +7,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { hhmm, isISODate, paymentStatus, todayISO } from '../../lib/format'
 import { typeName } from '../../lib/staff'
 import { useStore, type MovePatch } from '../../mock/store'
-import { PaymentModal } from '../payment/PaymentModal'
-import { SellVoucherModal, SoldCodesModal } from '../payment/SellVoucherModal'
 import { statusDot } from '../../lib/labels'
 import { bedLive, placeOf } from '../../lib/room'
 import { BoardGrid, type Card, type Row } from './BoardGrid'
@@ -29,9 +27,6 @@ export function BoardPage() {
   const [view, setView] = useState<'staff' | 'bed'>(settings.boardView)
   const navigate = useNavigate()
   const [selected, setSelected] = useState<string | null>(null)
-  // ขายวอเชอร์: {} = เลือก · {campaignId} = ชำระเงิน
-  const [voucher, setVoucher] = useState<{ campaignId?: string } | null>(null)
-  const [codes, setCodes] = useState<string[] | null>(null)
 
   const move = (c: Card, start: number, rowId: string) => {
     const target = rowId === NONE ? null : rowId
@@ -112,8 +107,8 @@ export function BoardPage() {
         <Button variant="outline" onClick={() => withShift(() => navigate('/sale'))}>
           <ShoppingBag /> ขายสินค้า
         </Button>
-        <Button variant="outline" onClick={() => withShift(() => setVoucher({}))}>
-          <Ticket /> ขายวอเชอร์
+        <Button variant="outline" onClick={() => withShift(() => navigate('/sale/package'))}>
+          <Ticket /> ขายแพ็กเกจ/วอเชอร์
         </Button>
         <Button
           disabled={isPast}
@@ -145,9 +140,6 @@ export function BoardPage() {
           onClose={() => setSelected(null)}
         />
       )}
-      {voucher && !voucher.campaignId && <SellVoucherModal onPick={(campaignId) => setVoucher({ campaignId })} onClose={() => setVoucher(null)} />}
-      {voucher?.campaignId && <PaymentModal voucherSale={{ campaignId: voucher.campaignId }} onSold={setCodes} onClose={() => setVoucher(null)} />}
-      {codes && <SoldCodesModal codes={codes} onClose={() => setCodes(null)} />}
     </div>
   )
 }

@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { buildReceipt } from '@/lib/receipt'
 import { useStore } from '@/mock/store'
-import type { Order } from '@/types'
+import type { Order, ReceiptSettings } from '@/types'
 import { Receipt } from '../settings/receipt/Receipt'
 
 /** พิมพ์ใบเสร็จของออเดอร์: วางใน #print-root (index.css ซ่อนส่วนอื่น) แล้วเปิดหน้าต่างพิมพ์ทันที */
-export function ReceiptPrint({ order, onDone }: { order: Order; onDone: () => void }) {
-  const { receipt, shop, services, customers, customerPackages, vouchers } = useStore()
-  const m = buildReceipt(order, { services, customers, packages: customerPackages, vouchers, settings: receipt })
+export function ReceiptPrint({ order, settings, onDone }: { order: Order; settings: ReceiptSettings; onDone: () => void }) {
+  const { shop, services, customers, customerPackages, vouchers } = useStore()
+  const m = buildReceipt(order, { services, customers, packages: customerPackages, vouchers, settings })
 
   // onDone เป็น arrow ใหม่ทุกรอบ — เก็บใน ref ไม่ให้ effect รันซ้ำแล้วเปิดหน้าต่างพิมพ์ซ้ำ
   const done = useRef(onDone)
@@ -26,5 +26,5 @@ export function ReceiptPrint({ order, onDone }: { order: Order; onDone: () => vo
     window.print()
   }, [])
 
-  return createPortal(<div id="print-root" className="hidden print:block"><Receipt m={m} s={receipt} posId={shop.info.code} /></div>, document.body)
+  return createPortal(<div id="print-root" className="hidden print:block"><Receipt m={m} s={settings} posId={shop.info.code} /></div>, document.body)
 }

@@ -15,6 +15,9 @@ import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
 
+/** ผลการขาย: เลขออเดอร์ที่สร้าง หรือข้อความที่ขายไม่ได้ */
+type SaleResult = { orderId: string } | { error: string }
+
 type NewPayment = Omit<Payment, 'id' | 'at'>
 /** discountId = โปรโมชั่น หรือแพ็กเกจ/โค้ดส่วนลด % (ครั้งเดียวต่อออเดอร์) · picks = ตัดรายการไหนจากแพ็กเกจ/โค้ด (ใช้พร้อมส่วนลดไม่ได้) */
 type WalletUse = { discountId?: string; picks?: RedeemPick[] }
@@ -64,7 +67,7 @@ interface Store {
   packagePlans: PackagePlan[]
   customerPackages: CustomerPackage[]
   /** ขายแพ็กเกจให้ลูกค้า: ออเดอร์ขายที่ชำระแล้ว + แพ็กเกจของลูกค้า + เงินสดเข้าลิ้นชัก — คืนข้อความถ้าทำไม่ได้ */
-  sellPackage: (planId: string, customerId: string, payments: NewPayment[]) => string | null
+  sellPackage: (planId: string, customerId: string, payments: NewPayment[], info?: Pick<Order, 'phone' | 'note' | 'payNote'>) => SaleResult
   savePackagePlan: (p: PackagePlan) => void
   deletePackagePlan: (id: string) => string | null
   voucherCampaigns: VoucherCampaign[]
@@ -73,7 +76,7 @@ interface Store {
   deleteVoucherCampaign: (id: string) => string | null
   vouchers: Voucher[]
   /** ขายวอเชอร์: ออกโค้ด + ออเดอร์ขายที่ชำระแล้ว + เงินสดเข้าลิ้นชัก */
-  sellVoucher: (campaignId: string, payments: NewPayment[]) => { codes: string[] } | { error: string }
+  sellVoucher: (campaignId: string, payments: NewPayment[], info?: Pick<Order, 'buyer' | 'phone' | 'note' | 'payNote'>) => SaleResult
   savePromotion: (p: Promotion) => void
   deletePromotion: (id: string) => void
   addons: Addon[]
@@ -84,7 +87,7 @@ interface Store {
   saveProduct: (p: Product) => void
   deleteProduct: (id: string) => string | null
   /** ขายสินค้าอย่างเดียว: สร้างออเดอร์ที่ชำระแล้ว + ตัดสต็อก + เงินสดเข้าลิ้นชัก — คืนข้อความถ้าทำไม่ได้ */
-  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[], use?: WalletUse, info?: Pick<Order, 'buyer' | 'phone' | 'note' | 'payNote'>) => string | null
+  sellProducts: (lines: { productId: string; qty: number }[], payments: NewPayment[], use?: WalletUse, info?: Pick<Order, 'buyer' | 'phone' | 'note' | 'payNote'>) => SaleResult
   saveProductGroup: (g: ProductGroup) => string | null
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
@@ -198,6 +201,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ])
     const cashIn = payments.filter((x) => x.method === 'cash').reduce((s, x) => s + x.amount, 0)
     if (cashIn > 0) setShift((s) => (s ? { ...s, entries: [...s.entries, { id: `e${id}s`, kind: 'order', category, amount: cashIn, note: `#${orderNo}`, at }] } : s))
+    return `o${id}`
   }
 
   // ปิดแคมเปญ = โค้ดของแคมเปญนั้นใช้ไม่ได้
@@ -345,12 +349,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null
     },
     customerPackages,
-    sellPackage: (planId, customerId, payments) => {
+    sellPackage: (planId, customerId, payments, info) => {
       const plan = packagePlans.find((p) => p.id === planId && p.active)
       const customer = customers.find((c) => c.id === customerId)
-      if (!plan || !customer) return 'ไม่พบแพ็กเกจหรือลูกค้า'
+      if (!plan || !customer) return { error: 'ไม่พบแพ็กเกจหรือลูกค้า' }
       payments = payments.filter((x) => x.amount > 0)
-      if (payments.reduce((s, x) => s + x.amount, 0) !== plan.price) return 'ยอดชำระไม่ตรงกับราคาแพ็กเกจ'
+      if (payments.reduce((s, x) => s + x.amount, 0) !== plan.price) return { error: 'ยอดชำระไม่ตรงกับราคาแพ็กเกจ' }
       const today = todayISO()
       const packageId = `cp${Date.now()}`
       setCustomerPackages((all) => [
@@ -362,8 +366,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           boughtAt: today, expiresAt: addDays(today, plan.validityDays),
         },
       ])
-      createSale({ packageSale: { packageId, customerId, customerName: customer.nickname, name: plan.name, price: plan.price } }, payments, 'แพ็กเกจ')
-      return null
+      return { orderId: createSale({ ...info, packageSale: { packageId, customerId, customerName: customer.nickname, name: plan.name, price: plan.price } }, payments, 'แพ็กเกจ') }
     },
     voucherCampaigns,
     saveVoucherCampaign: (c) => {
@@ -383,7 +386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null
     },
     vouchers,
-    sellVoucher: (campaignId, payments) => {
+    sellVoucher: (campaignId, payments, info) => {
       const c = voucherCampaigns.find((x) => x.id === campaignId && x.active && x.purpose === 'sale')
       if (!c) return { error: 'วอเชอร์นี้ไม่เปิดขาย' }
       payments = payments.filter((x) => x.amount > 0)
@@ -392,8 +395,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const issued = issueVouchers(c, c.codesPerSale, new Set(vouchers.map((v) => v.code)), today, addDays(today, c.validityDays))
       const codes = issued.map((v) => v.code)
       setVouchers((all) => [...all, ...issued])
-      createSale({ voucherSale: { campaignId, name: c.name, price: c.price, codes } }, payments, 'วอเชอร์')
-      return { codes }
+      return { orderId: createSale({ ...info, voucherSale: { campaignId, name: c.name, price: c.price, codes } }, payments, 'วอเชอร์') }
     },
     promotions,
     savePromotion: (p) => setPromotions((all) => (all.some((x) => x.id === p.id) ? all.map((x) => (x.id === p.id ? p : x)) : [...all, p])),
@@ -412,23 +414,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     sellProducts: (lines, payments, use = {}, info) => {
       const picked = lines.filter((l) => l.qty > 0)
-      if (!picked.length) return 'ยังไม่ได้เลือกสินค้า'
+      if (!picked.length) return { error: 'ยังไม่ได้เลือกสินค้า' }
       const found = picked.map((l) => ({ l, p: products.find((x) => x.id === l.productId) }))
       for (const { l, p } of found) {
-        if (!p) return 'ไม่พบสินค้า'
-        if (!Number.isInteger(l.qty) || l.qty > p.stock) return `${p.name} เหลือ ${p.stock} ชิ้น`
+        if (!p) return { error: 'ไม่พบสินค้า' }
+        if (!Number.isInteger(l.qty) || l.qty > p.stock) return { error: `${p.name} เหลือ ${p.stock} ชิ้น` }
       }
       const sold = found.map(({ l, p }) => ({ id: `pl${Date.now()}${p!.id}`, productId: p!.id, name: p!.name, qty: l.qty, price: p!.price }))
       const draft: Order = { id: '', orderNo: '', date: todayISO(), channelId: 'walkin', status: 'completed', guests: [], products: sold, payments: [], tip: 0 }
       const applied = applyUse(draft, use)
-      if ('error' in applied) return applied.error!
+      if ('error' in applied) return { error: applied.error! }
       const { used, discount } = applied
       payments = payments.filter((x) => x.amount > 0)
-      if (payments.reduce((s, x) => s + x.amount, 0) !== orderTotal({ ...draft, discount }) - used.reduce((s, r) => s + r.amount, 0)) return 'ยอดชำระไม่ตรงกับยอดขาย'
-      createSale({ ...info, discount, redemptions: used.length ? used : undefined, products: sold }, payments, 'สินค้า')
+      if (payments.reduce((s, x) => s + x.amount, 0) !== orderTotal({ ...draft, discount }) - used.reduce((s, r) => s + r.amount, 0)) return { error: 'ยอดชำระไม่ตรงกับยอดขาย' }
+      const orderId = createSale({ ...info, discount, redemptions: used.length ? used : undefined, products: sold }, payments, 'สินค้า')
       consume(used, discount)
       setProducts((all) => all.map((p) => { const f = found.find((x) => x.p?.id === p.id); return f ? { ...p, stock: p.stock - f.l.qty } : p }))
-      return null
+      return { orderId }
     },
     saveProductGroup: (g) => {
       if (!g.name.trim()) return 'ใส่ชื่อกลุ่ม'
@@ -479,7 +481,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setOrders((all) =>
         all.map((o) =>
           o.id === id
-            ? { ...o, tip: o.tip + tip, payNote: [o.payNote, note?.trim()].filter(Boolean).join(' · ') || undefined, discount: discount ?? o.discount, redemptions: used.length ? [...(o.redemptions ?? []), ...used] : o.redemptions, payments: [...o.payments, ...payments.map((p, i) => ({ ...p, id: `p${Date.now()}${i}`, at }))] }
+            ? { ...o, tip: o.tip + tip, soldAt: payments.length ? o.soldAt : at, payNote: [o.payNote, note?.trim()].filter(Boolean).join(' · ') || undefined, discount: discount ?? o.discount, redemptions: used.length ? [...(o.redemptions ?? []), ...used] : o.redemptions, payments: [...o.payments, ...payments.map((p, i) => ({ ...p, id: `p${Date.now()}${i}`, at }))] }
             : o,
         ),
       )

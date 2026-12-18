@@ -93,11 +93,11 @@ export function BillTotals({ bill }: { bill: Bill }) {
 }
 
 /** ช่องทางชำระ แบ่งจ่ายได้หลายแถว และเงินทอน — tiles = ปุ่มช่องทางใหญ่มีไอคอน (หน้าชำระเงิน) */
-export function PayRows({ bill, tiles }: { bill: Bill; tiles?: boolean }) {
+export function PayRows({ bill }: { bill: Bill }) {
   const { settings } = useStore()
   const { rows, sum, due, cash, change, received, subsOf } = bill
   // แบ่งจ่ายหลายแถว → ปุ่มใหญ่ซ้ำกันจะดันยอดตกจอ จึงย่อเป็นชิป
-  const big = tiles && rows.length === 1
+  const big = rows.length === 1
   return (
     <div className="space-y-3">
       {rows.map((r, i) => (

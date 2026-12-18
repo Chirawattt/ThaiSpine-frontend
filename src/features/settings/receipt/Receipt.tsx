@@ -16,7 +16,7 @@ export function Receipt({ m, s, posId }: { m: Model; s: ReceiptSettings; posId: 
   const lines = (g: Model['groups'][number]) =>
     g.lines.map((x, i) => (
       <tr key={i} className="align-top">
-        <td className="w-8">{x.qty}</td>
+        <td className="w-12">{x.qty}</td>
         <td>{x.name}</td>
         <td className="text-right tabular-nums">{money(x.amount)}</td>
       </tr>
@@ -43,7 +43,7 @@ export function Receipt({ m, s, posId }: { m: Model; s: ReceiptSettings; posId: 
       <table className="w-full border-t border-black text-left">
         <thead>
           <tr className="text-xs">
-            <th className="w-8 py-1 font-medium">{l.qty}</th>
+            <th className="w-12 py-1 font-medium">{l.qty}</th>
             <th className="font-medium">{l.item}</th>
             <th className="text-right font-medium">{l.amount}</th>
           </tr>
@@ -78,6 +78,13 @@ export function Receipt({ m, s, posId }: { m: Model; s: ReceiptSettings; posId: 
           {w.rows.map((r) => row(r.name, r.left))}
         </div>
       ))}
+
+      {m.codes.length > 0 && (
+        <div className="space-y-0.5 border-t border-black pt-2 text-center">
+          <div className="font-semibold">{l.codes}</div>
+          {m.codes.map((c) => <div key={c} className="text-base font-bold tracking-wider">{c}</div>)}
+        </div>
+      )}
 
       {m.note && <div className="border-t border-dashed border-black/60 pt-2">{l.note}: {m.note}</div>}
       {s.showSignature && (

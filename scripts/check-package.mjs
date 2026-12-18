@@ -107,6 +107,11 @@ try {
   assert.equal(rc.count, 2)
   assert.equal(buildReceipt(ord, { services: svc, customers: [], packages: [], vouchers: [], settings: { ...base, lang: 'en' } }).groups[0].lines[0].name, 'Foot 60 min')
   assert.equal(buildReceipt({ ...ord, tip: 1000, payments: [{ method: 'cash', amount: 19000, at: 600 }] }, { services: svc, customers: [], packages: [], vouchers: [], settings: base }).due, 19000, 'ทิปรวมในยอดชำระ')
+  // บิลแพ็กเกจ/วอเชอร์ไม่มี guests: ชื่อลูกค้ามาจากการขาย, ไม่มีรายการชำระ = ใช้เวลาขาย
+  const soldPk = buildReceipt({ ...ord, guests: [], products: [], discount: undefined, payments: [], soldAt: 605, packageSale: { customerId: 'c', customerName: 'บี', name: 'P', price: 100 } }, { services: svc, customers: [], packages: [], vouchers: [], settings: base })
+  assert.equal(soldPk.customers, 'บี')
+  assert.equal(soldPk.when, '18/12/2026 10:05')
+  assert.deepEqual(buildReceipt({ ...ord, voucherSale: { name: 'V', price: 100, codes: ['GIFT-1'] } }, { services: svc, customers: [], packages: [], vouchers: [], settings: base }).codes, ['GIFT-1'])
   assert.deepEqual(receiptErrors(base), {})
   assert.ok(receiptErrors({ ...base, taxId: '123' }).taxId, 'เลขภาษีไม่ครบ 13 หลัก')
   assert.ok(receiptErrors({ ...base, kind: 'taxInvoice' }).taxId, 'ใบกำกับภาษีต้องมีเลขภาษี')
@@ -175,11 +180,16 @@ try {
   assert.ok(payBlock({ ...due, status: 'cancelled' }))
   assert.ok(payBlock({ ...due, status: 'no_show' }))
   assert.ok(payBlock(undefined))
-  const { customerStats, linkedCustomer } = await server.ssrLoadModule('/src/lib/customer.ts')
+  const { customerStats, linkedCustomer, matchCustomers } = await server.ssrLoadModule('/src/lib/customer.ts')
   const people = [{ id: 'c1', phone: '081-111-1111' }, { id: 'c2', phone: '082-222-2222' }]
   assert.equal(linkedCustomer(people, '0822222222', 'c1').id, 'c2', 'เบอร์ตรงมาก่อนคนที่เลือกไว้')
   assert.equal(linkedCustomer(people, '', 'c1').id, 'c1')
   assert.equal(linkedCustomer(people, '', undefined), undefined)
+  const named = [{ id: 'n1', nickname: 'มาลี', firstName: 'สมหญิง' }, { id: 'n2', nickname: 'ปอ', phone: '081-234-5678' }]
+  assert.equal(matchCustomers(named, '', '').length, 0, 'ยังไม่พิมพ์ ไม่เสนอใคร')
+  assert.equal(matchCustomers(named, 'สมหญิง', '')[0].id, 'n1', 'ค้นด้วยชื่อจริงได้')
+  assert.equal(matchCustomers(named, '', '2345')[0].id, 'n2', 'ค้นด้วยเลขบางส่วน')
+  assert.equal(matchCustomers(named, 'มาลี', '081').length, 0, 'พิมพ์ทั้งคู่ต้องตรงทั้งคู่')
   const goodsBill = { id: 's', date: '2026-12-12', status: 'completed', guests: [], payments: [], tip: 0, buyer: { customerId: 'c1', name: 'a' }, products: [{ id: 'l', productId: 'pr1', name: 'x', qty: 3, price: 4000 }], discount: { name: 'd', amount: 2000 } }
   const stats = customerStats(people[0], [goodsBill, { ...goodsBill, id: 'x', status: 'cancelled' }], '2026-12-12')
   assert.equal(stats.spent, 10000, 'ยอดซื้อรวมค่าสินค้าหลังหักส่วนลด ไม่นับบิลยกเลิก')

@@ -30,7 +30,7 @@ export function HistoryPage() {
     .filter((o) => pay === ALL || paymentStatus(o) === pay)
     .filter((o) => channel === ALL || o.channelId === channel)
     .filter((o) => staffId === ALL || orderItems(o).some((i) => i.staffId === staffId))
-    .filter((o) => !query || [o.orderNo, o.phone ?? '', o.buyer?.name ?? '', ...o.guests.map((g) => g.name)].some((t) => t.toLowerCase().includes(query)))
+    .filter((o) => !query || [o.orderNo, o.phone ?? '', o.buyer?.name ?? '', o.packageSale?.customerName ?? '', ...o.guests.map((g) => g.name)].some((t) => t.toLowerCase().includes(query)))
     .map((o) => toRow(o, staff, services, channels))
   const table = useDataTable(orderColumns, rows, { storageKey: 'thaispine.history.hidden', sortKey: 'when' })
 

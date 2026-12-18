@@ -8,6 +8,7 @@ import { payBlock } from '@/lib/payment'
 import { useStore } from '@/mock/store'
 import type { Order } from '@/types'
 import { card, Checkout } from './Checkout'
+import { ReceiptModal } from './ReceiptModal'
 import { useBill } from './useBill'
 
 /** /payment/:id — รับเงินของออเดอร์บริการ */
@@ -47,6 +48,8 @@ function ServicePay({ order, back }: { order: Order; back: () => void }) {
   const [note, setNote] = useState('')
   // กันกดซ้ำระหว่างรอย้อนกลับ (จ่ายบางส่วนกดสองครั้งจะรับเงินสองรอบ)
   const [sent, setSent] = useState(false)
+  // จ่ายครบ → แสดงใบเสร็จก่อน ปิดแล้วค่อยกลับ
+  const [paid, setPaid] = useState(false)
   const channel = channels.find((c) => c.id === order.channelId)
   const starts = order.guests.flatMap((g) => g.items.map((i) => i.start))
 
@@ -56,10 +59,13 @@ function ServicePay({ order, back }: { order: Order; back: () => void }) {
       if (err) return void toast.error(err)
       setSent(true)
       toast.success(bill.kind === 'partial' ? `รับบางส่วนแล้ว ค้าง ฿${baht(bill.due - bill.sum)}` : 'รับเงินแล้ว')
-      back()
+      if (bill.kind === 'full') setPaid(true)
+      else back()
     })
 
   return (
+    <>
+    {paid && <ReceiptModal order={order} onClose={back} />}
     <Checkout
       bill={bill}
       note={note}
@@ -109,5 +115,6 @@ function ServicePay({ order, back }: { order: Order; back: () => void }) {
         </div>
       </section>
     </Checkout>
+    </>
   )
 }

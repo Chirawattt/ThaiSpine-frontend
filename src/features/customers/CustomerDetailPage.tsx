@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarPlus, Pencil, Plus, Tag } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ColumnMenu, DataTable } from '@/components/DataTable'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { Button } from '@/components/ui/button'
@@ -12,8 +12,6 @@ import { useDataTable } from '@/lib/table'
 import { useStore } from '@/mock/store'
 import { OrderDrawer } from '../board/OrderDrawer'
 import { orderColumns, toRow } from '../history/orderColumns'
-import { PaymentModal } from '../payment/PaymentModal'
-import { SellPackageModal } from '../payment/SellPackageModal'
 import { CustomerDialog } from './CustomerDialog'
 import { PackageHistory } from './PackageHistory'
 
@@ -25,9 +23,9 @@ export function CustomerDetailPage() {
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
-  // ขายแพ็กเกจ: {} = เลือกแผน · {planId} = ชำระเงิน
-  const [selling, setSelling] = useState<{ planId?: string } | null>(null)
-  const [tab, setTab] = useState<'orders' | 'packages'>('orders')
+  // กลับจากหน้าขายแพ็กเกจ เปิดแท็บตามที่ซื้อ
+  const location = useLocation()
+  const [tab, setTab] = useState<'orders' | 'packages'>(() => (location.state as { tab?: 'orders' | 'packages' } | null)?.tab ?? 'orders')
 
   const c = customers.find((x) => x.id === id)
   const s = c ? customerStats(c, orders, today) : null
@@ -81,7 +79,7 @@ export function CustomerDetailPage() {
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil /> แก้ไขข้อมูล
             </Button>
-            <Button variant="outline" onClick={() => withShift(() => setSelling({}))}>
+            <Button variant="outline" onClick={() => withShift(() => navigate(`/sale/package?customer=${c.id}`))}>
               <Tag /> ขายแพ็กเกจ
             </Button>
             <Button onClick={() => navigate(`/booking?customer=${c.id}`)}>
@@ -175,8 +173,6 @@ export function CustomerDetailPage() {
 
       {editing && <CustomerDialog customer={c} onClose={() => setEditing(false)} />}
       {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} />}
-      {selling && !selling.planId && <SellPackageModal customerName={c.nickname} onPick={(planId) => setSelling({ planId })} onClose={() => setSelling(null)} />}
-      {selling?.planId && <PaymentModal packageSale={{ planId: selling.planId, customerId: c.id }} onClose={() => { setSelling(null); setTab('packages') }} />}
     </div>
   )
 }

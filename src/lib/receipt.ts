@@ -6,8 +6,8 @@ import { hoursText, kindLabel, walletLive } from './package'
 type Lang = 'th' | 'en'
 
 export const labels = {
-  th: { receipt: 'ใบเสร็จรับเงิน', taxInvoice: 'ใบกำกับภาษีอย่างย่อ', no: 'เลขที่', date: 'วันที่', customer: 'ลูกค้า', guest: 'ลูกค้าคนที่', qty: 'จำนวน', item: 'รายการ', amount: 'จำนวนเงิน (บาท)', products: 'สินค้า', count: (n: number) => `รวม ${n} รายการ`, before: 'ยอดก่อนส่วนลด', discount: 'ส่วนลด', after: 'ยอดหลังหักส่วนลด', redeemed: 'ตัดจาก', tip: 'ทิป', due: 'ยอดชำระ', pkg: 'แพ็กเกจคงเหลือ', vch: 'เวาเชอร์คงเหลือ', note: 'หมายเหตุ', sign: 'ผู้รับเงิน', taxId: 'เลขประจำตัวผู้เสียภาษี', tel: 'โทร', pos: 'POS ID', times: 'ครั้ง', min: 'นาที', sample: 'ตัวอย่าง' },
-  en: { receipt: 'Receipt', taxInvoice: 'Abbreviated Tax Invoice', no: 'No.', date: 'Date', customer: 'Customer', guest: 'Guest', qty: 'Qty', item: 'Item', amount: 'Amount (THB)', products: 'Products', count: (n: number) => `${n} item${n === 1 ? '' : 's'}`, before: 'Subtotal', discount: 'Discount', after: 'After discount', redeemed: 'Redeemed from', tip: 'Tip', due: 'Total paid', pkg: 'Remaining packages', vch: 'Remaining vouchers', note: 'Note', sign: 'Received by', taxId: 'Tax ID', tel: 'Tel', pos: 'POS ID', times: 'times', min: 'min', sample: 'Sample' },
+  th: { receipt: 'ใบเสร็จรับเงิน', taxInvoice: 'ใบกำกับภาษีอย่างย่อ', no: 'เลขที่', date: 'วันที่', customer: 'ลูกค้า', guest: 'ลูกค้าคนที่', qty: 'จำนวน', item: 'รายการ', amount: 'จำนวนเงิน (บาท)', products: 'สินค้า', count: (n: number) => `รวม ${n} รายการ`, before: 'ยอดก่อนส่วนลด', discount: 'ส่วนลด', after: 'ยอดหลังหักส่วนลด', redeemed: 'ตัดจาก', tip: 'ทิป', due: 'ยอดชำระ', pkg: 'แพ็กเกจคงเหลือ', vch: 'เวาเชอร์คงเหลือ', note: 'หมายเหตุ', sign: 'ผู้รับเงิน', taxId: 'เลขประจำตัวผู้เสียภาษี', tel: 'โทร', pos: 'POS ID', times: 'ครั้ง', min: 'นาที', sample: 'ตัวอย่าง', codes: 'โค้ดวอเชอร์' },
+  en: { receipt: 'Receipt', taxInvoice: 'Abbreviated Tax Invoice', no: 'No.', date: 'Date', customer: 'Customer', guest: 'Guest', qty: 'Qty', item: 'Item', amount: 'Amount (THB)', products: 'Products', count: (n: number) => `${n} item${n === 1 ? '' : 's'}`, before: 'Subtotal', discount: 'Discount', after: 'After discount', redeemed: 'Redeemed from', tip: 'Tip', due: 'Total paid', pkg: 'Remaining packages', vch: 'Remaining vouchers', note: 'Note', sign: 'Received by', taxId: 'Tax ID', tel: 'Tel', pos: 'POS ID', times: 'times', min: 'min', sample: 'Sample', codes: 'Voucher codes' },
 }
 const methodEn: Record<PayMethod, string> = { cash: 'Cash', transfer: 'Transfer', card: 'Card', ewallet: 'E-wallet' }
 const methodTh: Record<PayMethod, string> = { cash: 'เงินสด', transfer: 'เงินโอน', card: 'บัตร', ewallet: 'อีวอลเล็ต' }
@@ -35,6 +35,8 @@ export interface Model {
   due: number
   pays: { label: string; amount: number }[]
   wallets: { title: string; rows: { name: string; left: string }[] }[]
+  /** โค้ดวอเชอร์ที่ขายในบิลนี้ */
+  codes: string[]
   note?: string
 }
 
@@ -89,14 +91,16 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
 
   const byMethod = new Map<PayMethod, number>()
   for (const p of o.payments) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount)
-  const last = o.payments.at(-1)
+  // ไม่มียอดรับเงิน (ตัดวอเชอร์เต็มจำนวน) ใช้เวลาขาย
+  const at = o.payments.at(-1)?.at ?? o.soldAt
+  const buyer = o.buyer ?? (o.packageSale && { name: o.packageSale.customerName, customerId: o.packageSale.customerId })
 
   return {
     lang,
     no: o.orderNo,
-    when: `${o.date.split('-').reverse().join('/')}${last ? ` ${clock(last.at)}` : ''}`,
-    // บิลขายสินค้าไม่มี guests → แสดงผู้ซื้อ
-    customers: s.customerInfo === 'none' ? '' : o.buyer ? guestName(o.buyer, 1) : s.group === 'item' ? names.join(', ') : '',
+    when: `${o.date.split('-').reverse().join('/')}${at === undefined ? '' : ` ${clock(at)}`}`,
+    // บิลขายสินค้า/แพ็กเกจไม่มี guests → แสดงผู้ซื้อ
+    customers: s.customerInfo === 'none' ? '' : buyer ? guestName(buyer, 1) : s.group === 'item' ? names.join(', ') : '',
     groups,
     count: groups.reduce((n, g) => n + g.lines.length, 0),
     gross: grossTotal(o),
@@ -107,6 +111,7 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
     due: orderTotal(o) - redeemedTotal(o) + o.tip,
     pays: s.showPayments ? [...byMethod].map(([m, amount]) => ({ label: (lang === 'th' ? methodTh : methodEn)[m], amount })) : [],
     wallets,
+    codes: o.voucherSale?.codes ?? [],
     note: s.showNote ? o.note : undefined,
   }
 }

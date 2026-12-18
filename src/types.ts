@@ -297,7 +297,7 @@ export interface Order {
   /** ขายสินค้าอย่างเดียว = guests ว่าง + มี products */
   guests: Guest[]
   products?: ProductLine[]
-  /** เวลาขาย (นาทีจากเที่ยงคืน) ของออเดอร์ขายสินค้า — ลด 100% ไม่มีรายการชำระให้อ่านเวลา */
+  /** เวลาขาย/ปิดบิล (นาทีจากเที่ยงคืน) — บิลที่ไม่มีรายการชำระ (ตัดเต็มจำนวน) ไม่มีเวลาให้อ่านจากที่อื่น */
   soldAt?: number
   discount?: OrderDiscount
   packageSale?: PackageSale

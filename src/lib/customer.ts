@@ -6,6 +6,14 @@ export const samePhone = (a?: string, b?: string) => !!digits(a) && digits(a) ==
 /** เบอร์ตรงมาก่อน (พิมพ์เบอร์คนอื่นทับ = เปลี่ยนลูกค้า) ไม่ตรงใครค่อยใช้คนที่เลือกไว้ */
 export const linkedCustomer = (list: Customer[], phone: string, id?: string) => list.find((c) => samePhone(c.phone, phone)) ?? list.find((c) => c.id === id)
 
+/** ลูกค้าที่ตรงกับที่พิมพ์ในหน้าขาย (ชื่อบางส่วน และ/หรือ เลขบางส่วนของเบอร์) */
+export function matchCustomers(list: Customer[], name: string, phone: string) {
+  const n = name.trim().toLowerCase()
+  const d = digits(phone)
+  if (!n && !d) return []
+  return list.filter((c) => (!n || `${c.nickname} ${fullName(c)}`.toLowerCase().includes(n)) && (!d || digits(c.phone).includes(d))).slice(0, 5)
+}
+
 export const genderLabel = { female: 'หญิง', male: 'ชาย', other: 'อื่น ๆ' } as const
 
 export const fullName = (c: Customer) => [c.firstName, c.lastName].filter(Boolean).join(' ')

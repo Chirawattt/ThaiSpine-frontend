@@ -25,7 +25,8 @@ export function Checkout({ bill, header, children, note, onNote, partial, sent, 
       <div className="shrink-0 space-y-3 p-3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:p-4">
         <header className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-wood-200 bg-white p-3">{header}</header>
         {children}
-        <section className={card} aria-label="ส่วนลดและทิป"><BillAdjust bill={bill} /></section>
+        {/* ซื้อแพ็กเกจ/วอเชอร์ ใช้ส่วนลดหรือโค้ดไม่ได้ และยอดต้องตรงราคา */}
+        {!bill.buying && <section className={card} aria-label="ส่วนลดและทิป"><BillAdjust bill={bill} /></section>}
         <section className={card}>
           <label htmlFor="pay-note" className="text-sm font-medium">หมายเหตุการชำระเงิน</label>
           <Textarea id="pay-note" className="mt-1" rows={2} maxLength={200} value={note} onChange={(e) => onNote(e.target.value)} />
@@ -34,7 +35,7 @@ export function Checkout({ bill, header, children, note, onNote, partial, sent, 
 
       <section aria-label="ช่องทางชำระ" className="shrink-0 space-y-3 border-wood-200 bg-wood-50 p-3 lg:col-start-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:p-4">
         <h2 className="font-semibold">เลือกช่องทางชำระ</h2>
-        <PayRows bill={bill} tiles />
+        <PayRows bill={bill} />
       </section>
 
       {/* จอแคบ: สรุปยอดไหลตามหน้า เหลือแค่ยอดกับปุ่มที่ติดด้านล่าง */}
