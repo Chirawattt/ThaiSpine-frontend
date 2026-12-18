@@ -1,4 +1,4 @@
-import { ImageUp, Trash2 } from 'lucide-react'
+import { CreditCard, Hash, ImageUp, ListChecks, PenLine, ReceiptText, StickyNote, Store, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
@@ -9,26 +9,30 @@ import { todayISO } from '@/lib/format'
 import { buildReceipt, receiptErrors } from '@/lib/receipt'
 import { useStore } from '@/mock/store'
 import type { Customer, CustomerPackage, Order, ReceiptSettings } from '@/types'
-import { Card, Choice, Section, SettingsShell, Tabs } from '../SettingsShell'
+import { Choice, Section, SettingsShell, Tabs } from '../SettingsShell'
 import { useDraft } from '../useDraft'
 import { Receipt } from './Receipt'
 
 const MAX_LOGO = 300 * 1024
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Item({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className="grid gap-1.5 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-start">
-      <span className="text-sm font-medium sm:pt-2">{label}</span>
-      <div>{children}</div>
+    <div className={className}>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
+      {children}
     </div>
   )
 }
 
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+/** สวิตช์ 1 รายการ: ชื่ออยู่ซ้าย สวิตช์ + สถานะอยู่ขวา — label ต้อง relative: Radix วาง input ซ่อนแบบ absolute ไว้ข้างสวิตช์ ถ้าไม่มี ancestor ที่ relative มันจะหลุดกรอบเลื่อนจนทั้งหน้าเลื่อนได้ */
+function Toggle({ label, icon: Icon, value, onChange }: { label: string; icon: React.ComponentType<{ className?: string }>; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-9 items-center gap-3">
-      <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
-      <span className="text-sm">{value ? 'แสดง' : 'ไม่แสดง'}</span>
+    <label className="relative flex min-h-11 items-center justify-between gap-3 rounded-lg border border-wood-100 px-3.5 py-2">
+      <span className="flex items-center gap-2.5 text-sm font-medium"><Icon className="size-4 text-wood-800" />{label}</span>
+      <span className="flex items-center gap-2.5">
+        <span className="text-sm text-ink/70">{value ? 'แสดง' : 'ไม่แสดง'}</span>
+        <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
+      </span>
     </label>
   )
 }
@@ -79,57 +83,65 @@ export function ReceiptPage() {
 
   return (
     <SettingsShell title="ใบเสร็จ/ใบกำกับภาษี" dirty={d.dirty} canSave={Object.keys(errors).length === 0} onSave={d.save} onReset={d.reset}>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card>
-          <Section title="ข้อมูลหัวใบเสร็จ" hint="แสดงบนหัวใบเสร็จ ภาษาไหนว่างจะใช้ชื่อ/ที่อยู่ภาษาไทยแทน">
-            <div className="space-y-4">
-              <Row label="ชื่อ (ภาษาไทย)">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="rounded-xl border border-wood-100 bg-white p-5">
+          <Section title="ข้อมูลหัวใบเสร็จ" icon={Store} hint="แสดงบนหัวใบเสร็จ ภาษาไหนว่างจะใช้ชื่อ/ที่อยู่ภาษาไทยแทน">
+            <div className="grid gap-x-5 gap-y-4 pt-1 md:grid-cols-2">
+              <Item label="ชื่อ (ภาษาไทย)">
                 <Field data-invalid={!!errors.nameTh}><Input aria-label="ชื่อ (ภาษาไทย)" {...text('nameTh')} aria-invalid={!!errors.nameTh} />{errors.nameTh && <FieldError>{errors.nameTh}</FieldError>}</Field>
-              </Row>
-              <Row label="ที่อยู่ (ภาษาไทย)"><Textarea rows={2} aria-label="ที่อยู่ (ภาษาไทย)" {...text('addressTh')} /></Row>
-              <Row label="ชื่อ (ภาษาอังกฤษ)"><Input aria-label="ชื่อ (ภาษาอังกฤษ)" {...text('nameEn')} /></Row>
-              <Row label="ที่อยู่ (ภาษาอังกฤษ)"><Textarea rows={2} aria-label="ที่อยู่ (ภาษาอังกฤษ)" {...text('addressEn')} /></Row>
-              <Row label="เบอร์โทรศัพท์">
+              </Item>
+              <Item label="ชื่อ (ภาษาอังกฤษ)"><Input aria-label="ชื่อ (ภาษาอังกฤษ)" {...text('nameEn')} /></Item>
+              <Item label="ที่อยู่ (ภาษาไทย)"><Textarea rows={2} aria-label="ที่อยู่ (ภาษาไทย)" {...text('addressTh')} /></Item>
+              <Item label="ที่อยู่ (ภาษาอังกฤษ)"><Textarea rows={2} aria-label="ที่อยู่ (ภาษาอังกฤษ)" {...text('addressEn')} /></Item>
+              <Item label="เบอร์โทรศัพท์">
                 <Field data-invalid={!!errors.phone}><Input aria-label="เบอร์โทรศัพท์" inputMode="tel" {...text('phone')} aria-invalid={!!errors.phone} />{errors.phone && <FieldError>{errors.phone}</FieldError>}</Field>
-              </Row>
-              <Row label="เลขประจำตัวผู้เสียภาษี">
+              </Item>
+              <Item label="เลขประจำตัวผู้เสียภาษี">
                 <Field data-invalid={!!errors.taxId}><Input aria-label="เลขประจำตัวผู้เสียภาษี" inputMode="numeric" maxLength={13} {...text('taxId')} aria-invalid={!!errors.taxId} />{errors.taxId && <FieldError>{errors.taxId}</FieldError>}</Field>
-              </Row>
-              <Row label="โลโก้">
-                <div className="space-y-2">
+              </Item>
+              <Item label="โลโก้" className="md:col-span-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="grid h-20 w-40 shrink-0 place-items-center rounded-lg border border-dashed border-wood-200 bg-wood-50 text-xs text-ink/60">
+                    {r.logo ? <img src={r.logo} alt="โลโก้ร้าน" className="max-h-full max-w-full object-contain p-1" /> : 'ยังไม่มีโลโก้'}
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = '' }} />
                     <Button type="button" variant="outline" size="sm" onClick={() => file.current?.click()}><ImageUp /> อัปโหลดรูป</Button>
                     <Button type="button" variant="outline" size="sm" disabled={!r.logo} onClick={() => { set({ logo: '' }); setLogoError('') }}><Trash2 /> ลบรูป</Button>
                   </div>
-                  {logoError && <p role="alert" className="text-sm text-danger">{logoError}</p>}
-                  {r.logo && <img src={r.logo} alt="โลโก้ร้าน" className="max-h-24 max-w-48 rounded border border-wood-100 object-contain p-1" />}
+                  <p className="basis-full text-xs text-ink/60">ไฟล์รูปไม่เกิน 300 KB</p>
+                  {logoError && <p role="alert" className="basis-full text-sm text-danger">{logoError}</p>}
                 </div>
-              </Row>
+              </Item>
             </div>
           </Section>
 
-          <Section title="รูปแบบใบเสร็จ">
-            <div className="space-y-3">
-              <Row label="ประเภทใบเสร็จ"><Choice label="ประเภทใบเสร็จ" value={r.kind} onChange={(kind) => set({ kind })} options={[{ value: 'receipt', label: 'ใบเสร็จรับเงิน' }, { value: 'taxInvoice', label: 'ใบกำกับภาษีแบบย่อ' }]} /></Row>
-              <Row label="ภาษาเริ่มต้น"><Choice label="ภาษาเริ่มต้น" value={r.lang} onChange={(lang) => set({ lang })} options={[{ value: 'th', label: 'ภาษาไทย' }, { value: 'en', label: 'ภาษาอังกฤษ' }]} /></Row>
-              <Row label="รายการบริการ"><Choice label="รายการบริการ" value={r.group} onChange={(group) => set({ group })} options={[{ value: 'item', label: 'ตามรายการ' }, { value: 'customer', label: 'ตามลูกค้า' }]} /></Row>
-              <Row label="แสดงชื่อลูกค้า"><Choice label="แสดงชื่อลูกค้า" value={r.nameMode} onChange={(nameMode) => set({ nameMode })} options={[{ value: 'nickname', label: 'แสดงชื่อเล่น' }, { value: 'real', label: 'แสดงเฉพาะชื่อจริง' }]} /></Row>
-              <Row label="ข้อมูลลูกค้ารายคน"><Choice label="ข้อมูลลูกค้ารายคน" value={r.customerInfo} onChange={(customerInfo) => set({ customerInfo })} options={[{ value: 'none', label: 'ไม่แสดง' }, { value: 'name', label: 'แสดงชื่อ' }, { value: 'gender', label: 'แสดงชื่อและเพศ' }]} /></Row>
-              <Row label="แพ็กเกจคงเหลือ"><Choice label="แพ็กเกจคงเหลือ" value={r.packageMode} onChange={(packageMode) => set({ packageMode })} options={[...yesNo]} /></Row>
-              <Row label="เวาเชอร์คงเหลือ"><Choice label="เวาเชอร์คงเหลือ" value={r.voucherMode} onChange={(voucherMode) => set({ voucherMode })} options={[...yesNo]} /></Row>
-              <Row label="แสดงช่องทางชำระเงิน"><Toggle label="แสดงช่องทางชำระเงิน" value={r.showPayments} onChange={(showPayments) => set({ showPayments })} /></Row>
-              <Row label="แสดง POS ID"><Toggle label="แสดง POS ID" value={r.showPosId} onChange={(showPosId) => set({ showPosId })} /></Row>
-              <Row label="แสดงหมายเหตุ"><Toggle label="แสดงหมายเหตุ" value={r.showNote} onChange={(showNote) => set({ showNote })} /></Row>
-              <Row label="แสดงลายเซ็นบนใบเสร็จ"><Toggle label="แสดงลายเซ็นบนใบเสร็จ" value={r.showSignature} onChange={(showSignature) => set({ showSignature })} /></Row>
+          <Section title="รูปแบบใบเสร็จ" icon={ReceiptText}>
+            <div className="grid gap-x-5 gap-y-4 pt-1 md:grid-cols-2">
+              <Item label="ประเภทใบเสร็จ"><Choice label="ประเภทใบเสร็จ" value={r.kind} onChange={(kind) => set({ kind })} options={[{ value: 'receipt', label: 'ใบเสร็จรับเงิน' }, { value: 'taxInvoice', label: 'ใบกำกับภาษีแบบย่อ' }]} /></Item>
+              <Item label="ภาษาเริ่มต้น"><Choice label="ภาษาเริ่มต้น" value={r.lang} onChange={(lang) => set({ lang })} options={[{ value: 'th', label: 'ภาษาไทย' }, { value: 'en', label: 'ภาษาอังกฤษ' }]} /></Item>
+              <Item label="รายการบริการ"><Choice label="รายการบริการ" value={r.group} onChange={(group) => set({ group })} options={[{ value: 'item', label: 'ตามรายการ' }, { value: 'customer', label: 'ตามลูกค้า' }]} /></Item>
+              <Item label="แสดงชื่อลูกค้า"><Choice label="แสดงชื่อลูกค้า" value={r.nameMode} onChange={(nameMode) => set({ nameMode })} options={[{ value: 'nickname', label: 'แสดงชื่อเล่น' }, { value: 'real', label: 'แสดงเฉพาะชื่อจริง' }]} /></Item>
+              <Item label="ข้อมูลลูกค้ารายคน" className="md:col-span-2"><Choice label="ข้อมูลลูกค้ารายคน" value={r.customerInfo} onChange={(customerInfo) => set({ customerInfo })} options={[{ value: 'none', label: 'ไม่แสดง' }, { value: 'name', label: 'แสดงชื่อ' }, { value: 'gender', label: 'แสดงชื่อและเพศ' }]} /></Item>
+              <Item label="แพ็กเกจคงเหลือ"><Choice label="แพ็กเกจคงเหลือ" value={r.packageMode} onChange={(packageMode) => set({ packageMode })} options={[...yesNo]} /></Item>
+              <Item label="เวาเชอร์คงเหลือ"><Choice label="เวาเชอร์คงเหลือ" value={r.voucherMode} onChange={(voucherMode) => set({ voucherMode })} options={[...yesNo]} /></Item>
             </div>
           </Section>
-        </Card>
 
-        <aside className="rounded-xl border border-wood-100 bg-white p-4 xl:sticky xl:top-0" aria-label="ตัวอย่างใบเสร็จ">
+          <Section title="รายการที่แสดงบนใบเสร็จ" icon={ListChecks}>
+            <div className="grid gap-3 pt-1 md:grid-cols-2">
+              <Toggle icon={CreditCard} label="แสดงช่องทางชำระเงิน" value={r.showPayments} onChange={(showPayments) => set({ showPayments })} />
+              <Toggle icon={Hash} label="แสดง POS ID" value={r.showPosId} onChange={(showPosId) => set({ showPosId })} />
+              <Toggle icon={StickyNote} label="แสดงหมายเหตุ" value={r.showNote} onChange={(showNote) => set({ showNote })} />
+              <Toggle icon={PenLine} label="แสดงลายเซ็นบนใบเสร็จ" value={r.showSignature} onChange={(showSignature) => set({ showSignature })} />
+            </div>
+          </Section>
+        </div>
+
+        <aside className="rounded-xl border border-wood-100 bg-wood-50 p-4 xl:sticky xl:top-0" aria-label="ตัวอย่างใบเสร็จ">
           <Tabs className="mb-3 w-full" value={r.group} onChange={(group) => set({ group })} tabs={[{ value: 'item', label: 'ตามรายการ' }, { value: 'customer', label: 'ตามลูกค้า' }]} />
           <h2 className="mb-2 text-center font-semibold">ตัวอย่างใบเสร็จ</h2>
-          <div className="mx-auto max-w-[20rem] border border-dashed border-wood-200 p-2"><Receipt m={model} s={r} posId={shop.info.code} /></div>
+          <div className="mx-auto max-w-[20rem] rounded bg-white p-2 shadow-[0_2px_6px_rgba(60,40,20,0.14)]"><Receipt m={model} s={r} posId={shop.info.code} /></div>
           <p className="mt-2 text-center text-xs text-ink/60">ข้อมูลในตัวอย่างเป็นข้อมูลสมมติ</p>
         </aside>
       </div>

@@ -46,11 +46,11 @@ export function Choice<T extends string>({ value, onChange, options, label }: { 
   )
 }
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Section({ title, hint, icon: Icon, children }: { title: string; hint?: string; icon?: ComponentType<{ className?: string }>; children: ReactNode }) {
   return (
     <section className="space-y-2.5 border-b border-wood-100 py-5 first:pt-0 last:border-0 last:pb-0">
       <div>
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="flex items-center gap-2 font-semibold">{Icon && <Icon className="size-5 text-wood-800" />}{title}</h2>
         {hint && <p className="text-sm text-ink/70">{hint}</p>}
       </div>
       {children}
