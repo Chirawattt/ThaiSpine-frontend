@@ -7,10 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { customerStats, fullName, genderLabel } from '@/lib/customer'
-import { baht, DAY_START, hhmm, nowMinutes, thaiDateLong, thaiDateShort, todayISO } from '@/lib/format'
+import { baht, hhmm, thaiDateLong, thaiDateShort, todayISO } from '@/lib/format'
 import { useDataTable } from '@/lib/table'
 import { useStore } from '@/mock/store'
-import { BookingModal } from '../booking/BookingModal'
 import { OrderDrawer } from '../board/OrderDrawer'
 import { orderColumns, toRow } from '../history/orderColumns'
 import { PaymentModal } from '../payment/PaymentModal'
@@ -24,7 +23,6 @@ export function CustomerDetailPage() {
   const { customers, orders, staff, services, channels, customerPackages, withShift, addCustomerNote } = useStore()
   const today = todayISO()
   const [editing, setEditing] = useState(false)
-  const [booking, setBooking] = useState(false)
   const [note, setNote] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [paying, setPaying] = useState<string | null>(null)
@@ -62,7 +60,6 @@ export function CustomerDetailPage() {
       </ToggleGroupItem>
     </ToggleGroup>
   )
-  const firstSlot = Math.max(DAY_START, Math.ceil(nowMinutes() / 30) * 30)
   const addNote = () => {
     if (!note.trim()) return
     addCustomerNote(c.id, note.trim())
@@ -88,7 +85,7 @@ export function CustomerDetailPage() {
             <Button variant="outline" onClick={() => withShift(() => setSelling({}))}>
               <Tag /> ขายแพ็กเกจ
             </Button>
-            <Button onClick={() => setBooking(true)}>
+            <Button onClick={() => navigate(`/booking?customer=${c.id}`)}>
               <CalendarPlus /> จองคิว
             </Button>
           </div>
@@ -178,7 +175,6 @@ export function CustomerDetailPage() {
       </div>
 
       {editing && <CustomerDialog customer={c} onClose={() => setEditing(false)} />}
-      {booking && <BookingModal init={{ date: today, start: firstSlot, customer: c }} onClose={() => setBooking(false)} />}
       {selected && <OrderDrawer orderId={selected} onClose={() => setSelected(null)} onPay={(oid) => withShift(() => setPaying(oid))} />}
       {paying && <PaymentModal orderId={paying} onClose={() => setPaying(null)} />}
       {selling && !selling.planId && <SellPackageModal customerName={c.nickname} onPick={(planId) => setSelling({ planId })} onClose={() => setSelling(null)} />}

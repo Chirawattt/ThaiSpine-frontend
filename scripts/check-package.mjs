@@ -135,7 +135,31 @@ try {
   assert.equal(matchesUser(desk, '080-000-0002'), true)
   assert.equal(matchesUser(desk, 'u02@'), true)
   assert.equal(matchesUser(desk, 'zzz'), false)
-  console.log('package + voucher + wage + room + receipt + user rules ok')
+  const { itemStarts, busySpans, draftSpans, nextFree, draftProblem, firstSlot } = await server.ssrLoadModule('/src/lib/booking.ts')
+  assert.deepEqual(itemStarts(600, [{ duration: 60 }, { duration: 90 }, { duration: 30 }]), [600, 660, 750], 'บริการต่อกัน')
+  const slot = (key, duration, staffId, bedId = null) => ({ key, serviceId: 's', duration, staffId, bedId, isRequest: false, addons: {} })
+  const guest = (...items) => ({ key: items[0].key, name: '', phone: '', items })
+  const taken = [
+    { date: '2026-12-18', status: 'booked', guests: [{ items: [{ id: 'x', start: 660, duration: 60, staffId: 'a', bedId: 'b1' }] }] },
+    { date: '2026-12-18', status: 'cancelled', guests: [{ items: [{ id: 'y', start: 600, duration: 60, staffId: 'a', bedId: 'b1' }] }] },
+  ]
+  assert.deepEqual(busySpans(taken, 'staffId', 'a', '2026-12-18'), [[660, 720]], 'ไม่นับออเดอร์ยกเลิก')
+  assert.equal(nextFree([[600, 660], [690, 720]], 600, 60), 720, 'ช่องว่าง 30 นาทีสั้นไป')
+  assert.equal(nextFree([[600, 660]], 660, 60), 660)
+  const names = (_, id) => id
+  const problem = (guests, start = 600) => draftProblem(guests, start, taken, '2026-12-18', names)
+  assert.equal(problem([guest(slot('1', 60, 'a'))]), null, 'จบพอดีตอนคิวถัดไปเริ่ม')
+  assert.ok(problem([guest(slot('1', 90, 'a'))]), 'ชนคิวที่มีอยู่')
+  assert.equal(problem([guest(slot('1', 60, 'c'), slot('2', 60, 'c'))]), null, 'หมอคนเดียวทำต่อกันได้')
+  assert.ok(problem([guest(slot('1', 60, 'c')), guest(slot('2', 60, 'c'))]), 'ลูกค้าสองคนใช้หมอซ้อนเวลาไม่ได้')
+  assert.ok(problem([guest(slot('1', 60, null, 'b2')), guest(slot('2', 60, null, 'b2'))]), 'เตียงซ้อนกัน')
+  assert.ok(problem([guest(slot('1', 0, null))]), 'ยังไม่เลือกบริการ')
+  assert.ok(problem([guest(slot('1', 60, null), slot('2', 60, null))], 1380), 'เกินเวลาปิด')
+  assert.deepEqual(draftSpans([guest(slot('1', 60, 'c'), slot('2', 30, 'c'))], 600, 'staffId', 'c', '1'), [[660, 690]])
+  assert.equal(firstSlot(true, 935), 960)
+  assert.equal(firstSlot(true, 1439), 1410, 'ดึกแค่ไหนก็ยังอยู่ในเวลาร้าน')
+  assert.equal(firstSlot(false, 935), 600)
+  console.log('package + voucher + wage + room + receipt + user + booking rules ok')
 } finally {
   await server.close()
 }

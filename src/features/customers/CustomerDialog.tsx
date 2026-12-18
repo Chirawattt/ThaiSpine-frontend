@@ -29,11 +29,11 @@ const ageFromBirthday = (iso: string) => {
 }
 
 /** สร้างลูกค้าใหม่ (ไม่ส่ง customer) หรือแก้ไขลูกค้าเดิม */
-export function CustomerDialog({ customer, onClose, onSaved }: { customer?: Customer; onClose: () => void; onSaved?: (id: string) => void }) {
+export function CustomerDialog({ customer, prefill, onClose, onSaved }: { customer?: Customer; prefill?: { nickname?: string; phone?: string }; onClose: () => void; onSaved?: (id: string) => void }) {
   const { addCustomer, updateCustomer, settings, nationalities, occupations } = useStore()
   // ตัวเลือกที่ปิดใช้งานแล้วไม่ขึ้นให้เลือก ยกเว้นค่าที่ลูกค้าคนนี้ใช้อยู่
   const pick = (list: typeof nationalities, current?: string) => list.filter((o) => o.active || o.name === current).map((o) => o.name)
-  const [f, setF] = useState<Form>(() => ({ ...customer, nickname: customer?.nickname ?? '', note: '' }))
+  const [f, setF] = useState<Form>(() => ({ ...prefill, ...customer, nickname: customer?.nickname ?? prefill?.nickname ?? '', note: '' }))
   const [errors, setErrors] = useState<Errors>({})
   const extraKeys = ['firstName', 'lastName', 'birthday', 'occupation', 'email', 'taxId', 'address', 'lineId'] as const
   // ข้อมูลเพิ่มเติมพับไว้ก่อน เปิดเองถ้าลูกค้าเดิมกรอกไว้แล้ว

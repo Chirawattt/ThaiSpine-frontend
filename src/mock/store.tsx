@@ -1,5 +1,6 @@
 // state จำลองในหน่วยความจำ ให้ลองกดใช้งาน UI ได้ (รีเฟรชแล้วหาย) — shortcut: แทนด้วย TanStack Query + API เมื่อทำ backend
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { busySpans, overlaps } from '../lib/booking'
 import { addDays, canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTotal, paidAmount, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { promoAmount, promoLive } from '../lib/promotion'
@@ -87,7 +88,7 @@ interface Store {
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
   /** คืนข้อความเหตุผลถ้าหมอในออเดอร์รับไม่ได้ (พักงาน/ทำบริการนี้ไม่ได้) */
-  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => string | null
+  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => { id: string } | { error: string }
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
@@ -452,13 +453,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addOrder: (o) => {
       for (const i of o.guests.flatMap((g) => g.items)) {
         const err = (i.staffId && staffBlock(i.staffId, i.serviceId)) || (i.bedId && bedBlock(i.bedId, i.serviceId))
-        if (err) return err
+        if (err) return { error: err }
       }
+      const id = `o${Date.now()}`
       setOrders((all) => {
         const n = all.filter((x) => x.date === o.date).length + 1
-        return [...all, { ...o, id: `o${Date.now()}`, orderNo: mock.orderNoFor(o.date, n) }]
+        return [...all, { ...o, id, orderNo: mock.orderNoFor(o.date, n) }]
       })
-      return null
+      return { id }
     },
     updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
     pay: (id, payments, tip, use = {}) => {
@@ -715,14 +717,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setStaffTypes((all) => all.filter((x) => x.id !== id))
       return null
     },
-    isFree: (kind, id, date, start, end, ignoreItemId) =>
-      !orders.some(
-        (o) =>
-          o.date === date &&
-          o.status !== 'cancelled' &&
-          o.status !== 'no_show' &&
-          o.guests.some((g) => g.items.some((i) => i.id !== ignoreItemId && i[kind] === id && i.start < end && start < i.start + i.duration)),
-      ),
+    isFree: (kind, id, date, start, end, ignoreItemId) => !overlaps(busySpans(orders, kind, id, date, ignoreItemId), start, end),
     setItemAddons: (orderId, itemId, next) => {
       const order = orders.find((o) => o.id === orderId)
       if (!order?.guests.some((g) => g.items.some((i) => i.id === itemId))) return 'ไม่พบรายการนี้'

@@ -14,7 +14,7 @@ npm run check    # ตรวจกติกาตัดแพ็กเกจ/ว
 | หน้า | ไฟล์ |
 |---|---|
 | ตารางคิว + รายละเอียดออเดอร์ | `src/features/board/` |
-| จองคิว | `src/features/booking/BookingModal.tsx` |
+| จองคิว (หน้าเต็ม `/booking`) | `src/features/booking/BookingPage.tsx`, กติกาเวลา/คิวชนใน `src/lib/booking.ts` |
 | ชำระเงิน | `src/features/payment/PaymentModal.tsx` |
 | แคชเชียร์: กะปัจจุบัน (เงินเข้า/ออก), ปิดกะ, ประวัติกะ | `src/features/cashier/` |
 | ค่ามือ: ค้างจ่ายรายคน/รายวัน (ประกันมือ), เคลียร์เป็นรอบ, ประวัติการเคลียร์, พิมพ์/คัดลอกใบค่ามือ (ไทย/อังกฤษ) | `src/features/wages/`, `src/lib/wage.ts` |

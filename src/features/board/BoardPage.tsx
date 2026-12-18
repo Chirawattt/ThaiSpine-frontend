@@ -1,13 +1,12 @@
 import { Plus, ShoppingBag, Ticket } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { DAY_START, hhmm, isISODate, nowMinutes, paymentStatus, todayISO } from '../../lib/format'
+import { hhmm, isISODate, paymentStatus, todayISO } from '../../lib/format'
 import { typeName } from '../../lib/staff'
 import { useStore, type MovePatch } from '../../mock/store'
-import { BookingModal, type BookingInit } from '../booking/BookingModal'
 import { PaymentModal } from '../payment/PaymentModal'
 import { SellProductsModal } from '../payment/SellProductsModal'
 import { SellVoucherModal, SoldCodesModal } from '../payment/SellVoucherModal'
@@ -29,7 +28,7 @@ export function BoardPage() {
   const isToday = date === today
   const isPast = date < today
   const [view, setView] = useState<'staff' | 'bed'>(settings.boardView)
-  const [booking, setBooking] = useState<BookingInit | null>(null)
+  const navigate = useNavigate()
   const [selected, setSelected] = useState<string | null>(null)
   const [paying, setPaying] = useState<string | null>(null)
   const [selling, setSelling] = useState(false)
@@ -85,7 +84,6 @@ export function BoardPage() {
     unpaid: active.filter((o) => o.status !== 'no_show' && paymentStatus(o) !== 'paid').length,
   }
 
-  const firstSlot = isToday ? Math.max(DAY_START, Math.ceil(nowMinutes() / 30) * 30) : DAY_START
 
   return (
     <div className="flex h-full flex-col">
@@ -124,7 +122,7 @@ export function BoardPage() {
         <Button
           disabled={isPast}
           title={isPast ? 'วันที่ผ่านมาแล้วจองไม่ได้' : undefined}
-          onClick={() => setBooking({ date, start: firstSlot })}
+          onClick={() => navigate(`/booking?date=${date}`)}
         >
           <Plus /> จองคิว
         </Button>
@@ -140,12 +138,11 @@ export function BoardPage() {
           onCard={setSelected}
           onMove={move}
           onEmpty={(rowId, start) =>
-            setBooking({ date, start, ...(view === 'staff' ? { staffId: rowId === NONE ? null : rowId } : { bedId: rowId === NONE ? null : rowId }) })
+            navigate(`/booking?date=${date}&start=${start}${rowId === NONE ? '' : `&${view}=${rowId}`}`)
           }
         />
       </div>
 
-      {booking && <BookingModal init={booking} onClose={() => setBooking(null)} />}
       {selected && (
         <OrderDrawer
           orderId={selected}
