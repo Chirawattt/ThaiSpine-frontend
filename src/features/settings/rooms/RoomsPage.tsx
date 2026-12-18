@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, MoreHorizontal, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { Armchair, BedDouble, ChevronDown, ChevronUp, DoorOpen, Layers, MoreHorizontal, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -43,7 +43,10 @@ export function RoomsPage() {
     const live = bedLive(b, rooms, floors)
     return (
       <li key={b.id} className={`${GRID} border-t border-wood-100 px-4 py-2 ${live ? '' : 'text-ink/60'}`}>
-        <span className="min-w-0 truncate font-medium">{b.name}<span className="text-sm font-normal text-ink/60 md:hidden"> · {b.code} · {kindName(b.kind)}</span></span>
+        <span className="flex min-w-0 items-center gap-2 font-medium">
+          {b.kind === 'chair' ? <Armchair className="size-4 shrink-0 text-ink/50" aria-hidden /> : <BedDouble className="size-4 shrink-0 text-ink/50" aria-hidden />}
+          <span className="truncate">{b.name}</span><span className="shrink-0 text-sm font-normal text-ink/60 md:hidden"> · {b.code} · {kindName(b.kind)}</span>
+        </span>
         <span className="hidden text-sm md:block">{b.code}</span>
         <span className="hidden text-sm md:block">{kindName(b.kind)}</span>
         <span className="hidden md:block">
@@ -66,7 +69,7 @@ export function RoomsPage() {
     return (
       <div key={r.id} className={`border-t border-wood-200 ${r.active ? '' : 'bg-wood-50/40'}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-          <span className="size-3 shrink-0 rounded-full border border-wood-200" style={{ backgroundColor: r.color || 'transparent' }} aria-hidden />
+          <DoorOpen className="size-4 shrink-0" style={{ color: r.color || undefined }} aria-hidden />
           <h3 className={`font-semibold ${r.active ? '' : 'text-ink/60'}`}>{r.name}</h3>
           <span className={`${chip} bg-wood-100 text-wood-900`}>{r.code}</span>
           <span className="text-sm text-ink/60">{list.length} เตียง</span>
@@ -105,6 +108,7 @@ export function RoomsPage() {
     return (
       <section key={f.id} aria-label={f.name} className={`overflow-hidden rounded-xl border bg-white shadow-sm ${f.active ? 'border-wood-200' : 'border-dashed border-wood-200'}`}>
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 ${f.active ? 'bg-wood-50' : 'bg-wood-50/50'}`}>
+          <Layers className="size-5 shrink-0 text-wood-800" aria-hidden />
           <h2 className="text-lg font-semibold">{f.name}</h2>
           <span className={`${chip} bg-wood-100 text-wood-900`}>{list.length} ห้อง</span>
           {!f.active && <span className={`${chip} border border-wood-200 bg-white text-ink/70`}>ปิดใช้งาน</span>}
@@ -135,9 +139,9 @@ export function RoomsPage() {
             <Button><Plus /> สร้าง <ChevronDown /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onSelect={() => setDlg({ newBed: true })}>เตียง</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setDlg({ newRoom: true })}>ห้องนวด</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setDlg({ newFloor: true })}>ชั้น</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDlg({ newBed: true })}><BedDouble /> เตียง</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDlg({ newRoom: true })}><DoorOpen /> ห้องนวด</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDlg({ newFloor: true })}><Layers /> ชั้น</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
