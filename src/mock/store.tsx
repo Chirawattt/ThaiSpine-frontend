@@ -7,7 +7,7 @@ import { samePhone } from '../lib/customer'
 import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -90,6 +90,14 @@ interface Store {
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse) => string | null
   setStaff: (s: Staff[]) => void
+  /** ช่องทางการจอง (รวมที่ปิดใช้งาน) — walkin เป็นช่องทางประจำร้าน แก้/ลบไม่ได้ */
+  channels: Channel[]
+  saveChannel: (c: Channel) => string | null
+  deleteChannel: (id: string) => string | null
+  /** ช่องทางย่อยของการรับเงิน: ยี่ห้อบัตร / บัญชีโอน / อีวอลเล็ต (รวมที่ปิดใช้งาน) */
+  payChannels: PayChannel[]
+  savePayChannel: (p: PayChannel) => string | null
+  deletePayChannel: (id: string) => string | null
   /** สัญชาติ/อาชีพที่ร้านตั้งไว้ (รวมที่ปิดใช้งาน) */
   nationalities: CustomerOption[]
   occupations: CustomerOption[]
@@ -143,6 +151,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [staffTypes, setStaffTypes] = useState(mock.staffTypes)
   const [floors, setFloors] = useState(mock.floors)
   const [nationalities, setNationalities] = useState(mock.nationalities)
+  const [channels, setChannels] = useState(mock.channels)
+  const [payChannels, setPayChannels] = useState(mock.payChannels)
   const [occupations, setOccupations] = useState(mock.occupations)
   const [rooms, setRooms] = useState(mock.rooms)
   const [beds, setBeds] = useState(mock.beds)
@@ -487,6 +497,60 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return staff.filter((s) => worksOn(s, date) || booked.has(s.id))
     },
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
+    channels,
+    saveChannel: (c) => {
+      const old = channels.find((x) => x.id === c.id)
+      const name = c.name.trim()
+      if (old?.kind === 'walkin') return 'Walk-in เป็นช่องทางประจำร้าน แก้ไขไม่ได้'
+      if (!name) return 'กรอกชื่อช่องทางการจอง'
+      if (c.kind === 'walkin') return 'สร้างช่องทาง Walk-in เพิ่มไม่ได้'
+      if (channels.some((x) => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) return 'มีช่องทางชื่อนี้แล้ว'
+      if (old && old.kind !== c.kind) return 'เปลี่ยนประเภทช่องทางไม่ได้'
+      let commission: number | undefined
+      let payDay: number | undefined
+      if (c.kind === 'agency') {
+        commission = c.commission
+        if (commission != null && (!Number.isFinite(commission) || commission < 0 || commission > 100)) return 'ค่าคอมมิชชันต้องอยู่ระหว่าง 0–100%'
+        payDay = c.payDay
+        if (payDay != null && (!Number.isInteger(payDay) || payDay < 1 || payDay > 31)) return 'วันที่จ่ายต้องเป็นวันที่ 1–31'
+      }
+      const next: Channel = { id: c.id, name, kind: c.kind, active: c.active, commission, payDay }
+      setChannels((all) => (old ? all.map((x) => (x.id === c.id ? next : x)) : [...all, next]))
+      return null
+    },
+    deleteChannel: (id) => {
+      const c = channels.find((x) => x.id === id)
+      if (!c) return null
+      if (c.kind === 'walkin') return 'Walk-in เป็นช่องทางประจำร้าน ลบไม่ได้'
+      if (orders.some((o) => o.channelId === id)) return `“${c.name}” มีออเดอร์ใช้อยู่แล้ว ลบไม่ได้ — ปิดใช้งานแทน`
+      setChannels((all) => all.filter((x) => x.id !== id))
+      return null
+    },
+    payChannels,
+    savePayChannel: (p) => {
+      const old = payChannels.find((x) => x.id === p.id)
+      const name = p.name.trim()
+      const label = p.method === 'card' ? 'ชื่อบัตรเครดิต' : p.method === 'ewallet' ? 'ชื่อวอลเล็ต' : 'ชื่อบัญชี'
+      if (old && old.method !== p.method) return 'เปลี่ยนประเภทช่องทางไม่ได้'
+      let next: PayChannel = { id: p.id, method: p.method, name, active: p.active, logo: p.logo }
+      if (p.method === 'transfer') {
+        const no = (p.accountNo ?? '').replace(/[\s-]/g, '')
+        if (!p.bank?.trim()) return 'เลือกธนาคาร'
+        if (!no) return 'กรอกเลขที่บัญชี'
+        if (!/^\d{10,15}$/.test(no)) return 'เลขที่บัญชีต้องเป็นตัวเลข 10–15 หลัก'
+        next = { ...next, name: name || p.bank, bank: p.bank.trim(), accountName: p.accountName?.trim() || undefined, accountNo: p.accountNo!.trim(), promptPay: p.promptPay?.trim() || undefined }
+      } else if (!name) return `กรอก${label}`
+      if (payChannels.some((x) => x.id !== p.id && x.method === p.method && (p.method === 'transfer' ? x.accountNo?.replace(/[\s-]/g, '') === (next.accountNo ?? '').replace(/[\s-]/g, '') : x.name.toLowerCase() === next.name.toLowerCase()))) return p.method === 'transfer' ? 'มีบัญชีเลขที่นี้แล้ว' : 'มีช่องทางชื่อนี้แล้ว'
+      setPayChannels((all) => (old ? all.map((x) => (x.id === p.id ? next : x)) : [...all, next]))
+      return null
+    },
+    deletePayChannel: (id) => {
+      const p = payChannels.find((x) => x.id === id)
+      if (!p) return null
+      if (orders.some((o) => o.payments.some((y) => y.channelId === id))) return `“${p.name}” มีรายการชำระเงินใช้อยู่แล้ว ลบไม่ได้ — ปิดใช้งานแทน`
+      setPayChannels((all) => all.filter((x) => x.id !== id))
+      return null
+    },
     nationalities,
     occupations,
     saveCustomerOption: (kind, o) => {

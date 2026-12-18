@@ -1,12 +1,11 @@
 import { baht, hhmm, orderItems, orderTotal, paymentStatus, thaiDateShort } from '@/lib/format'
 import { methodLabel, paymentLabel, statusDot, statusLabel } from '@/lib/labels'
 import type { Column } from '@/lib/table'
-import { channels } from '@/mock/data'
-import type { Order, Service, Staff } from '@/types'
+import type { Channel, Order, Service, Staff } from '@/types'
 
 const uniq = (xs: string[]) => [...new Set(xs)]
 
-export function toRow(o: Order, staff: Staff[], services: Service[]) {
+export function toRow(o: Order, staff: Staff[], services: Service[], channels: Channel[]) {
   const items = orderItems(o)
   // ออเดอร์ขายสินค้าไม่มีคิว → ใช้เวลารับเงิน
   const start = items.length ? Math.min(...items.map((i) => i.start)) : (o.payments[0]?.at ?? o.soldAt ?? 0)
@@ -18,7 +17,7 @@ export function toRow(o: Order, staff: Staff[], services: Service[]) {
     phone: o.phone ?? '',
     services: [...uniq(items.map((i) => services.find((s) => s.id === i.serviceId)!.name)), ...uniq(items.flatMap((i) => (i.addons ?? []).map((a) => `+${a.name}`))), ...(o.products ?? []).map((l) => `${l.name} ×${l.qty}`), ...(o.packageSale ? [`แพ็กเกจ ${o.packageSale.name}`] : []), ...(o.voucherSale ? [`วอเชอร์ ${o.voucherSale.name}`] : [])].join(', '),
     therapists: uniq(items.map((i) => staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ')).join(', '),
-    channel: items.length ? channels.find((c) => c.id === o.channelId)!.name + (o.agencyRef ? ` ${o.agencyRef}` : '') : '',
+    channel: items.length ? (channels.find((c) => c.id === o.channelId)?.name ?? o.channelId) + (o.agencyRef ? ` ${o.agencyRef}` : '') : '',
     methods: uniq([
       ...(o.redemptions?.some((r) => r.packageId) || o.discount?.packageId ? ['แพ็กเกจ'] : []),
       ...(o.redemptions?.some((r) => r.voucherId) || o.discount?.voucherId ? ['วอเชอร์'] : []),

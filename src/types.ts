@@ -138,6 +138,26 @@ export interface Channel {
   id: string
   name: string
   kind: 'walkin' | 'booking' | 'agency'
+  /** ปิด = ไม่ขึ้นให้เลือกตอนจองใหม่ ออเดอร์เก่ายังอ่านชื่อได้ */
+  active: boolean
+  /** เฉพาะ agency: ค่าคอมมิชชันที่จ่ายเอเจนซี่ (%) และวันที่จ่ายของเดือน (1–31) — เก็บไว้ ยังไม่มีรายงานอ่านค่านี้ */
+  commission?: number
+  payDay?: number
+}
+
+/** ช่องทางย่อยของการรับเงิน (ยี่ห้อบัตร / บัญชีโอน / อีวอลเล็ต) — เงินสดไม่มีช่องทางย่อย */
+export interface PayChannel {
+  id: string
+  method: Exclude<PayMethod, 'cash'>
+  name: string
+  active: boolean
+  /** data URL ของโลโก้ (บัตร/อีวอลเล็ต) */
+  logo?: string
+  /** เฉพาะเงินโอน */
+  bank?: string
+  accountName?: string
+  accountNo?: string
+  promptPay?: string
 }
 
 /** บริการเสริมที่ลูกค้าเลือกกับรายการนี้ — เก็บชื่อ/ราคา/ค่ามือ ณ ตอนจอง (แก้หรือลบในตั้งค่าทีหลังไม่กระทบออเดอร์เก่า) */
@@ -257,6 +277,8 @@ export interface Voucher {
 export interface Payment {
   id: string
   method: PayMethod
+  /** ช่องทางย่อยที่เลือก (PayChannel.id) — ว่าง = ไม่ได้ระบุ */
+  channelId?: string
   amount: number
   at: number
 }
@@ -440,6 +462,10 @@ export interface AppSettings {
   paymentTime: 'actual' | 'booking'
   boardView: 'staff' | 'bed'
   requireGender: boolean
+  /** จองผ่านเอเจนซี่ต้องกรอกรหัสอ้างอิง */
+  requireAgencyRef: boolean
+  /** ชำระด้วยบัตรต้องเลือกยี่ห้อบัตร (เมื่อร้านตั้งยี่ห้อไว้) */
+  requireCardType: boolean
 }
 
 /** ตั้งค่าใบเสร็จ/ใบกำกับภาษี — ใช้ทั้งตัวอย่างในหน้าตั้งค่าและตอนพิมพ์จริง */

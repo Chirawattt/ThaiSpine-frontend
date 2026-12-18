@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input'
 import { baht, orderItems, paymentStatus, redeemedTotal, todayISO } from '@/lib/format'
 import { paymentLabel, statusLabel } from '@/lib/labels'
 import { ALL, downloadCsv, useDataTable } from '@/lib/table'
-import { channels } from '@/mock/data'
 import { useStore } from '@/mock/store'
 import type { OrderStatus, PaymentStatus } from '@/types'
 import { OrderDrawer } from '../board/OrderDrawer'
@@ -15,7 +14,7 @@ import { live, orderColumns, toRow } from './orderColumns'
 import { RangePicker } from './RangePicker'
 
 export function HistoryPage() {
-  const { orders, staff, services, withShift } = useStore()
+  const { orders, staff, services, channels, withShift } = useStore()
   const today = todayISO()
   const [range, setRange] = useState({ from: today, to: today })
   const [q, setQ] = useState('')
@@ -34,7 +33,7 @@ export function HistoryPage() {
     .filter((o) => channel === ALL || o.channelId === channel)
     .filter((o) => staffId === ALL || orderItems(o).some((i) => i.staffId === staffId))
     .filter((o) => !query || [o.orderNo, o.phone ?? '', ...o.guests.map((g) => g.name)].some((t) => t.toLowerCase().includes(query)))
-    .map((o) => toRow(o, staff, services))
+    .map((o) => toRow(o, staff, services, channels))
   const table = useDataTable(orderColumns, rows, { storageKey: 'thaispine.history.hidden', sortKey: 'when' })
 
   // ยอดที่ตัดแพ็กเกจนับไปแล้วตอนขายแพ็กเกจ

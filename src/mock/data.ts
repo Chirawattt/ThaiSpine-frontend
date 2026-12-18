@@ -2,7 +2,7 @@
 import { addDays, todayISO } from '../lib/format'
 import { issueVouchers } from '../lib/package'
 import { allDays } from '../lib/staff'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, ReceiptSettings, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, PayChannel, ReceiptSettings, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -82,10 +82,21 @@ export const products: Product[] = [
 ]
 
 export const channels: Channel[] = [
-  { id: 'walkin', name: 'Walk-in', kind: 'walkin' },
-  { id: 'phone', name: 'โทรศัพท์', kind: 'booking' },
-  { id: 'line', name: 'LINE', kind: 'booking' },
-  { id: 'klook', name: 'Klook', kind: 'agency' },
+  { id: 'walkin', name: 'Walk-in', kind: 'walkin', active: true },
+  { id: 'phone', name: 'โทรศัพท์', kind: 'booking', active: true },
+  { id: 'line', name: 'LINE', kind: 'booking', active: true },
+  { id: 'email', name: 'อีเมล', kind: 'booking', active: true },
+  { id: 'web', name: 'เว็บไซต์', kind: 'booking', active: true },
+  { id: 'fb', name: 'Facebook Messenger', kind: 'booking', active: true },
+  { id: 'direct', name: 'จองกับหน้าร้าน', kind: 'booking', active: true },
+  { id: 'klook', name: 'Klook', kind: 'agency', active: true },
+  { id: 'gowabi', name: 'Gowabi', kind: 'agency', active: true },
+  { id: 'traveloka', name: 'Traveloka', kind: 'agency', active: true },
+]
+
+export const payChannels: PayChannel[] = [
+  ...['Visa', 'Master Card', 'JCB', 'Union Pay'].map((name, i) => ({ id: `card${i + 1}`, method: 'card' as const, name, active: true })),
+  ...['TrueMoney', 'WeChat', 'AliPay', 'LINE Pay', 'Rabbit LINE Pay', 'ShopeePay'].map((name, i) => ({ id: `ew${i + 1}`, method: 'ewallet' as const, name, active: true })),
 ]
 
 export const cancelReasons = ['ลูกค้ายกเลิก', 'ลูกค้าเปลี่ยนเวลา', 'จองซ้ำ', 'หมอไม่ว่าง']
@@ -232,7 +243,7 @@ export const voucherCampaigns: VoucherCampaign[] = [
 // โค้ดแจกของแคมเปญตัวอย่าง (โค้ดสุ่มใหม่ทุกครั้งที่โหลดหน้า)
 export const vouchers: Voucher[] = voucherCampaigns.filter((c) => c.purpose === 'giveaway').flatMap((c) => issueVouchers(c, c.quota, new Set(), c.from, c.to))
 
-export const defaultSettings: AppSettings = { paymentTime: 'actual', boardView: 'staff', requireGender: false }
+export const defaultSettings: AppSettings = { paymentTime: 'actual', boardView: 'staff', requireGender: false, requireAgencyRef: false, requireCardType: false }
 
 // ข้อมูลตัวอย่าง ไม่ใช่ข้อมูลจริงของร้าน
 export const defaultShop: Shop = {

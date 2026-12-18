@@ -12,7 +12,6 @@ import { addonsFor, toItemAddons, type AddonSelection } from '../../lib/addon'
 import { AddonPicker } from './AddonPicker'
 import { Modal } from '../../components/Modal'
 import { baht, DAY_END, DAY_START, hhmm } from '../../lib/format'
-import { channels } from '../../mock/data'
 import { placeOf } from '../../lib/room'
 import { useStore } from '../../mock/store'
 
@@ -42,7 +41,7 @@ const NONE = 'none'
 const slots = Array.from({ length: (DAY_END - DAY_START) / 15 }, (_, i) => DAY_START + i * 15)
 
 export function BookingModal({ init, onClose }: { init: BookingInit; onClose: () => void }) {
-  const { staffFor, bedsFor, rooms, floors, isFree, addOrder, customers, services, serviceGroups, addons } = useStore()
+  const { staffFor, bedsFor, rooms, floors, isFree, addOrder, customers, services, serviceGroups, addons, channels, settings } = useStore()
   const [channelId, setChannelId] = useState('walkin')
   const [agencyRef, setAgencyRef] = useState('')
   const [phone, setPhone] = useState(init.customer?.phone ?? '')
@@ -79,7 +78,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
 
   const picked = (g: GuestDraft) => toItemAddons(addonsFor(addons, services, g.serviceId), g.addons)
   const total = guests.reduce((s, g) => s + (services.find((x) => x.id === g.serviceId)?.variants.find((v) => v.duration === g.duration)?.price ?? 0) + picked(g).reduce((x, a) => x + a.price, 0), 0)
-  const valid = guests.every((g) => g.serviceId && g.duration) && (channel.kind !== 'agency' || agencyRef.trim())
+  const valid = guests.every((g) => g.serviceId && g.duration) && (channel.kind !== 'agency' || !settings.requireAgencyRef || agencyRef.trim())
 
   const save = () => {
     // เบอร์ตรงกับลูกค้าเดิม → ผูกออเดอร์กับลูกค้าคนแรกให้อัตโนมัติ
@@ -114,7 +113,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
           <FieldSet>
             <FieldLegend variant="label">ช่องทาง</FieldLegend>
             <ToggleGroup type="single" variant="chip" className="flex-wrap" value={channelId} onValueChange={(v) => v && setChannelId(v)}>
-              {channels.map((c) => (
+              {channels.filter((c) => c.active).map((c) => (
                 <ToggleGroupItem key={c.id} value={c.id}>{c.name}</ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -137,7 +136,7 @@ export function BookingModal({ init, onClose }: { init: BookingInit; onClose: ()
           </Field>
           {channel.kind === 'agency' && (
             <Field>
-              <FieldLabel htmlFor="bk-ref">รหัสอ้างอิง {channel.name} <span className="text-danger">*</span></FieldLabel>
+              <FieldLabel htmlFor="bk-ref">รหัสอ้างอิง {channel.name}{settings.requireAgencyRef && <span className="text-danger"> *</span>}</FieldLabel>
               <Input id="bk-ref" value={agencyRef} onChange={(e) => setAgencyRef(e.target.value)} />
             </Field>
           )}

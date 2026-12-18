@@ -1,8 +1,7 @@
-import { channels } from '../mock/data'
 import { genderLabel } from './customer'
 import { addDays, addonsTotal, isSaleOnly, orderTotal, productsTotal, redeemedTotal } from './format'
 import { wageDays } from './wage'
-import type { CommissionRules, Customer, CustomerPackage, Item, Order, PayMethod, Service, Shift, Staff, StaffType } from '../types'
+import type { Channel, CommissionRules, Customer, CustomerPackage, Item, Order, PayMethod, Service, Shift, Staff, StaffType } from '../types'
 
 export const FIRST_HOUR = 10
 export const LAST_HOUR = 23
@@ -47,8 +46,8 @@ const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay()
  * แพ็กเกจนับรายรับตอนขาย ยอดที่ตัดแพ็กเกจจึงหักออกจากรายรับ ไม่ให้นับซ้ำ
  * shortcut: Payment.at เป็นนาทีไม่มีวันที่ จึงใช้วันที่ของออเดอร์แทนวันที่ชำระ; ไม่มีข้อมูลวอเชอร์/VAT จึงไม่คิด
  */
-export function buildReport(input: { orders: Order[]; staff: Staff[]; staffTypes: StaffType[]; commissionRules: CommissionRules; services: Service[]; customers: Customer[]; packages: CustomerPackage[]; shifts: Shift[]; from: string; to: string; today: string }) {
-  const { orders, staff, staffTypes, commissionRules, services, customers, packages, shifts, from, to, today } = input
+export function buildReport(input: { orders: Order[]; staff: Staff[]; staffTypes: StaffType[]; commissionRules: CommissionRules; services: Service[]; channels: Channel[]; customers: Customer[]; packages: CustomerPackage[]; shifts: Shift[]; from: string; to: string; today: string }) {
+  const { orders, staff, staffTypes, commissionRules, services, channels, customers, packages, shifts, from, to, today } = input
   const inRange = orders.filter((o) => o.date >= from && o.date <= to)
   const isLive = (o: Order) => o.status !== 'cancelled' && o.status !== 'no_show'
   const liveAll = inRange.filter(isLive)

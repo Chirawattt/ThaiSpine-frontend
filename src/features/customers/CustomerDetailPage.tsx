@@ -21,7 +21,7 @@ import { PackageHistory } from './PackageHistory'
 export function CustomerDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { customers, orders, staff, services, customerPackages, withShift, addCustomerNote } = useStore()
+  const { customers, orders, staff, services, channels, customerPackages, withShift, addCustomerNote } = useStore()
   const today = todayISO()
   const [editing, setEditing] = useState(false)
   const [booking, setBooking] = useState(false)
@@ -35,7 +35,7 @@ export function CustomerDetailPage() {
   const c = customers.find((x) => x.id === id)
   const s = c ? customerStats(c, orders, today) : null
   const packages = customerPackages.filter((p) => p.customerId === id)
-  const table = useDataTable(orderColumns, s ? s.orders.map((o) => toRow(o, staff, services)) : [], {
+  const table = useDataTable(orderColumns, s ? s.orders.map((o) => toRow(o, staff, services, channels)) : [], {
     storageKey: 'thaispine.customer-orders.hidden',
     sortKey: 'when',
     dir: -1,

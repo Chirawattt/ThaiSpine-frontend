@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { baht, canEditAddons, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '../../lib/labels'
-import { cancelReasons, channels } from '../../mock/data'
+import { cancelReasons } from '../../mock/data'
 import { useStore } from '../../mock/store'
 import type { Item } from '../../types'
 import { addonsFor, toItemAddons } from '../../lib/addon'
@@ -15,7 +15,7 @@ import { AddonPicker } from '../booking/AddonPicker'
 import { ReceiptPrint } from './ReceiptPrint'
 
 export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onClose: () => void; onPay: (id: string) => void }) {
-  const { orders, staff, beds, services, addons, updateOrder, setItemAddons } = useStore()
+  const { orders, staff, beds, services, addons, channels, payChannels, updateOrder, setItemAddons } = useStore()
   const [cancelling, setCancelling] = useState(false)
   const [printing, setPrinting] = useState(false)
   const [reason, setReason] = useState('')
@@ -126,7 +126,7 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
               <Line key={r.id} label={`ตัด${r.voucherId ? 'วอเชอร์' : 'แพ็กเกจ'} ${r.name}`} value={`฿${baht(r.amount)}`} />
             ))}
             {order.payments.map((p) => (
-              <Line key={p.id} label={`รับ${methodLabel[p.method]} ${hhmm(p.at)}`} value={`฿${baht(p.amount)}`} />
+              <Line key={p.id} label={`รับ${methodLabel[p.method]}${p.channelId ? ` ${payChannels.find((c) => c.id === p.channelId)?.name ?? ''}` : ''} ${hhmm(p.at)}`} value={`฿${baht(p.amount)}`} />
             ))}
             {order.tip > 0 && <Line label="ทิป (จ่ายหมอแล้ว)" value={`฿${baht(order.tip)}`} />}
             {pay !== 'paid' && <Line label="คงเหลือ" value={`฿${baht(total - paidAmount(order))}`} strong />}

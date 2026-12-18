@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Modal } from '../../components/Modal'
 import { baht, orderTotal, paidAmount, toSatang, todayISO } from '../../lib/format'
@@ -14,11 +15,12 @@ import { useStore } from '../../mock/store'
 import type { Order, PayMethod } from '../../types'
 
 const methods = Object.keys(methodLabel) as PayMethod[]
+const subLabel = { card: 'ประเภทบัตร', transfer: 'บัญชีที่รับโอน', ewallet: 'E-Wallet' } as const
 const leftText = (p: Wallet) => (p.kind === 'cash' ? `฿${baht(p.left)}` : p.kind === 'hours' ? hoursText(p.left) : `${p.left} ครั้ง`)
 
 /** จ่ายออเดอร์ที่มีอยู่ (orderId) หรือขายใหม่ (sale = สินค้า, packageSale = แพ็กเกจ, voucherSale = วอเชอร์) — ออเดอร์ขายสร้างตอนกดยืนยันรับเงินเท่านั้น ปิดหน้าต่างก่อนจ่ายแล้วไม่เกิดอะไร */
 export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, onClose }: { orderId?: string; sale?: { productId: string; qty: number }[]; packageSale?: { planId: string; customerId: string }; voucherSale?: { campaignId: string }; onSold?: (codes: string[]) => void; onClose: () => void }) {
-  const { orders, services, products, promotions, packagePlans, customerPackages, customers, vouchers, voucherCampaigns, pay, sellProducts, sellPackage, sellVoucher } = useStore()
+  const { orders, services, products, promotions, packagePlans, customerPackages, customers, vouchers, voucherCampaigns, payChannels, settings, pay, sellProducts, sellPackage, sellVoucher } = useStore()
   const blank: Order = { id: '', orderNo: '', date: '', channelId: 'walkin', status: 'completed', guests: [], payments: [], tip: 0 }
   const plan = packageSale && packagePlans.find((p) => p.id === packageSale.planId)!
   const campaign = voucherSale && voucherCampaigns.find((c) => c.id === voucherSale.campaignId)!
@@ -58,14 +60,17 @@ export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, 
   const balances = chosen ? [] : [...mine, ...entered].filter((p) => p.kind !== 'percent')
 
   const [tip, setTip] = useState('')
-  const [rows, setRows] = useState<{ method: PayMethod; amount: string }[]>([{ method: 'cash', amount: String(remaining / 100) }])
+  const [rows, setRows] = useState<{ method: PayMethod; amount: string; channelId?: string }[]>([{ method: 'cash', amount: String(remaining / 100) }])
   const [received, setReceived] = useState('')
 
   const due = remaining + toSatang(tip)
   const sum = rows.reduce((s, r) => s + toSatang(r.amount), 0)
   const cash = rows.filter((r) => r.method === 'cash').reduce((s, r) => s + toSatang(r.amount), 0)
   const change = toSatang(received) - cash
-  const ok = sum === due && (cash === 0 || received === '' || change >= 0)
+  const subsOf = (m: PayMethod) => payChannels.filter((c) => c.active && c.method === m)
+  // ร้านตั้งให้บังคับระบุยี่ห้อบัตร (และมียี่ห้อให้เลือกอยู่)
+  const cardMissing = settings.requireCardType && rows.some((r) => r.method === 'card' && subsOf('card').length > 0 && !r.channelId)
+  const ok = sum === due && (cash === 0 || received === '' || change >= 0) && !cardMissing
 
   const setRow = (i: number, patch: Partial<(typeof rows)[number]>) => setRows((a) => a.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   // จ่ายช่องทางเดียว → ยอดตามส่วนลด/แพ็กเกจ/ทิปให้เลย
@@ -220,7 +225,7 @@ export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, 
           {rows.map((r, i) => (
             <div key={i} className="rounded-xl border border-wood-100 p-3">
               <div className="flex items-start gap-1.5">
-                <ToggleGroup type="single" variant="chip" spacing={1.5} className="flex-wrap" aria-label="ช่องทาง" value={r.method} onValueChange={(v) => v && setRow(i, { method: v as PayMethod })}>
+                <ToggleGroup type="single" variant="chip" spacing={1.5} className="flex-wrap" aria-label="ช่องทาง" value={r.method} onValueChange={(v) => v && setRow(i, { method: v as PayMethod, channelId: undefined })}>
                   {methods.map((m) => <ToggleGroupItem key={m} value={m}>{methodLabel[m]}</ToggleGroupItem>)}
                 </ToggleGroup>
                 {rows.length > 1 && (
@@ -229,6 +234,18 @@ export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, 
                   </Button>
                 )}
               </div>
+              {r.method !== 'cash' && subsOf(r.method).length > 0 && (
+                <Field className="mt-2">
+                  <FieldLabel htmlFor={`pay-sub-${i}`}>{subLabel[r.method as keyof typeof subLabel]}{r.method === 'card' && settings.requireCardType && <span className="text-danger"> *</span>}</FieldLabel>
+                  <Select value={r.channelId ?? 'none'} onValueChange={(v) => setRow(i, { channelId: v === 'none' ? undefined : v })}>
+                    <SelectTrigger id={`pay-sub-${i}`} className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">ไม่ระบุ</SelectItem>
+                      {subsOf(r.method).map((c) => <SelectItem key={c.id} value={c.id}>{c.method === 'transfer' ? `${c.bank} ${c.accountNo}` : c.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
               <Field className="mt-2">
                 <FieldLabel htmlFor={`pay-amount-${i}`}>จำนวนเงิน (บาท)</FieldLabel>
                 <Input id={`pay-amount-${i}`} className="h-11 text-lg md:text-lg" inputMode="decimal" value={r.amount} onChange={(e) => setRow(i, { amount: e.target.value })} />
@@ -236,6 +253,7 @@ export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, 
             </div>
           ))}
 
+          {cardMissing && <p role="alert" className="text-sm text-danger">เลือกประเภทบัตรก่อนยืนยันรับเงิน</p>}
           {sum !== due && (
             <div className="flex items-center justify-between text-sm">
               <span className="text-danger">{sum < due ? `ยังขาด ฿${baht(due - sum)}` : `เกิน ฿${baht(sum - due)}`}</span>
@@ -275,7 +293,7 @@ export function PaymentModal({ orderId, sale, packageSale, voucherSale, onSold, 
         <Button
           disabled={!ok}
           onClick={() => {
-            const payments = rows.map((r) => ({ method: r.method, amount: toSatang(r.amount) }))
+            const payments = rows.map((r) => ({ method: r.method, channelId: r.channelId, amount: toSatang(r.amount) }))
             const use = { discountId: chosen?.id, picks: used.map((r) => ({ walletId: (r.packageId ?? r.voucherId)!, itemId: r.itemId })) }
             let err: string | null = null
             if (voucherSale) {
