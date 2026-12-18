@@ -96,7 +96,22 @@ try {
   assert.equal(bedLive(bd, rm, [{ ...fl[0], active: false }]), false, 'ชั้นปิด')
   assert.equal(bedLive({ ...bd, roomId: 'x' }, rm, fl), false, 'ไม่พบห้อง')
   assert.equal(placeOf(bd, rm, fl), 'ห้อง A · ชั้น 1')
-  console.log('package + voucher + wage + room rules ok')
+  const { buildReceipt, receiptErrors } = await server.ssrLoadModule('/src/lib/receipt.ts')
+  const svc = [{ id: 's', name: 'นวดเท้า', nameEn: 'Foot', variants: [] }]
+  const base = { nameTh: 'ร้าน', phone: '', taxId: '', kind: 'receipt', lang: 'th', group: 'item', nameMode: 'nickname', customerInfo: 'name', packageMode: 'summary', voucherMode: 'summary', showPayments: true, showNote: false }
+  const ord = { id: 'o', orderNo: 'N1', date: '2026-12-18', tip: 0, guests: [{ id: 'g', name: 'A', items: [{ id: 'i', serviceId: 's', duration: 60, price: 10000 }] }], products: [{ qty: 2, name: 'ยาหม่อง', price: 5000 }], discount: { name: '10%', amount: 2000 }, payments: [{ method: 'cash', amount: 18000, at: 600 }] }
+  const rc = buildReceipt(ord, { services: svc, customers: [], packages: [], vouchers: [], settings: base })
+  assert.equal(rc.gross, 20000, 'บริการ + สินค้า')
+  assert.equal(rc.due, 18000, 'ยอดชำระ = หลังส่วนลด')
+  assert.equal(rc.due, rc.pays[0].amount, 'ยอดชำระ = เงินที่รับ')
+  assert.equal(rc.count, 2)
+  assert.equal(buildReceipt(ord, { services: svc, customers: [], packages: [], vouchers: [], settings: { ...base, lang: 'en' } }).groups[0].lines[0].name, 'Foot 60 min')
+  assert.equal(buildReceipt({ ...ord, tip: 1000, payments: [{ method: 'cash', amount: 19000, at: 600 }] }, { services: svc, customers: [], packages: [], vouchers: [], settings: base }).due, 19000, 'ทิปรวมในยอดชำระ')
+  assert.deepEqual(receiptErrors(base), {})
+  assert.ok(receiptErrors({ ...base, taxId: '123' }).taxId, 'เลขภาษีไม่ครบ 13 หลัก')
+  assert.ok(receiptErrors({ ...base, kind: 'taxInvoice' }).taxId, 'ใบกำกับภาษีต้องมีเลขภาษี')
+  assert.equal(receiptErrors({ ...base, kind: 'taxInvoice', taxId: '1234567890123' }).taxId, undefined)
+  console.log('package + voucher + wage + room + receipt rules ok')
 } finally {
   await server.close()
 }

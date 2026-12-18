@@ -442,6 +442,30 @@ export interface AppSettings {
   requireGender: boolean
 }
 
+/** ตั้งค่าใบเสร็จ/ใบกำกับภาษี — ใช้ทั้งตัวอย่างในหน้าตั้งค่าและตอนพิมพ์จริง */
+export interface ReceiptSettings {
+  nameTh: string
+  addressTh: string
+  nameEn: string
+  addressEn: string
+  phone: string
+  /** เลขประจำตัวผู้เสียภาษี 13 หลัก (ว่างได้ถ้าเป็นใบเสร็จธรรมดา) */
+  taxId: string
+  /** data URL ของโลโก้ ('' = ไม่มี) */
+  logo: string
+  kind: 'receipt' | 'taxInvoice'
+  lang: 'th' | 'en'
+  group: 'item' | 'customer'
+  nameMode: 'nickname' | 'real'
+  customerInfo: 'none' | 'name' | 'gender'
+  packageMode: 'summary' | 'split'
+  voucherMode: 'summary' | 'split'
+  showPayments: boolean
+  showPosId: boolean
+  showNote: boolean
+  showSignature: boolean
+}
+
 export interface StoreInfo {
   /** Store ID แก้ไม่ได้ */
   code: string

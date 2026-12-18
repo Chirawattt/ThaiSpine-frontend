@@ -12,6 +12,7 @@ import { PackagesPage } from './features/settings/packages/PackagesPage'
 import { PromotionsPage } from './features/settings/promotions/PromotionsPage'
 import { StaffPage } from './features/settings/staff/StaffPage'
 import { RoomsPage } from './features/settings/rooms/RoomsPage'
+import { ReceiptPage } from './features/settings/receipt/ReceiptPage'
 import { CustomerSettingsPage } from './features/settings/customers/CustomerSettingsPage'
 import { WagesPage } from './features/wages/WagesPage'
 import { CashierPage } from './features/cashier/CashierPage'
@@ -45,6 +46,7 @@ const router = createBrowserRouter([
           { path: 'staff', element: <StaffPage /> },
           { path: 'rooms', element: <RoomsPage /> },
           { path: 'customers', element: <CustomerSettingsPage /> },
+          { path: 'receipt', element: <ReceiptPage /> },
         ],
       },
     ],

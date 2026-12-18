@@ -12,10 +12,12 @@ import { useStore } from '../../mock/store'
 import type { Item } from '../../types'
 import { addonsFor, toItemAddons } from '../../lib/addon'
 import { AddonPicker } from '../booking/AddonPicker'
+import { ReceiptPrint } from './ReceiptPrint'
 
 export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onClose: () => void; onPay: (id: string) => void }) {
   const { orders, staff, beds, services, addons, updateOrder, setItemAddons } = useStore()
   const [cancelling, setCancelling] = useState(false)
+  const [printing, setPrinting] = useState(false)
   const [reason, setReason] = useState('')
   const order = orders.find((o) => o.id === orderId)
 
@@ -160,12 +162,13 @@ export function OrderDrawer({ orderId, onClose, onPay }: { orderId: string; onCl
           {['booked', 'in_service'].includes(order.status) && pay === 'unpaid' && !cancelling && (
             <Button variant="destructive" onClick={() => setCancelling(true)}>ยกเลิก</Button>
           )}
-          {pay === 'paid' && <Button variant="outline" disabled title="ทำในรอบถัดไป">พิมพ์ใบเสร็จ</Button>}
+          {pay === 'paid' && <Button variant="outline" onClick={() => setPrinting(true)}>พิมพ์ใบเสร็จ</Button>}
           {order.status !== 'cancelled' && order.status !== 'no_show' && pay !== 'paid' && (
             <Button className="ml-auto" onClick={() => onPay(order.id)}>ชำระเงิน</Button>
           )}
         </footer>
       </SheetContent>
+      {printing && <ReceiptPrint order={order} onDone={() => setPrinting(false)} />}
     </Sheet>
   )
 }

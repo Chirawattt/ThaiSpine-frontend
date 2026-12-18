@@ -2,7 +2,7 @@
 import { addDays, todayISO } from '../lib/format'
 import { issueVouchers } from '../lib/package'
 import { allDays } from '../lib/staff'
-import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
+import type { Addon, AppSettings, Bed, CashEntry, Channel, Customer, CustomerOption, CustomerPackage, Floor, ReceiptSettings, Guest, Item, Order, OrderStatus, Payment, PackagePlan, Product, ProductGroup, Promotion, Room, Service, ServiceGroup, Shift, Shop, Staff, StaffType, Voucher, VoucherCampaign } from '../types'
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 const B = (n: number) => n * 100
@@ -238,4 +238,10 @@ export const defaultSettings: AppSettings = { paymentTime: 'actual', boardView: 
 export const defaultShop: Shop = {
   info: { code: '0001', name: 'Thai Spine', branch: 'สาขาหลัก', email: 'hello@example.com', phone: '0812345678', facebook: '', lineId: 'thaispine', address: '123 ถนนตัวอย่าง ตำบลตัวอย่าง อำเภอเมือง จังหวัดตัวอย่าง 10000' },
   hours: Array.from({ length: 7 }, () => ({ open: true, from: 10 * 60, to: 24 * 60 })),
+}
+
+export const defaultReceipt: ReceiptSettings = {
+  nameTh: defaultShop.info.name, addressTh: defaultShop.info.address, nameEn: 'Thai Spine', addressEn: '123 Example Road, Example District, Example Province 10000',
+  phone: defaultShop.info.phone, taxId: '', logo: '', kind: 'receipt', lang: 'th', group: 'item', nameMode: 'nickname', customerInfo: 'name',
+  packageMode: 'summary', voucherMode: 'summary', showPayments: true, showPosId: false, showNote: false, showSignature: false,
 }

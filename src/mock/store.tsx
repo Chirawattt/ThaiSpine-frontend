@@ -7,7 +7,7 @@ import { samePhone } from '../lib/customer'
 import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import type { AppSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { AppSettings, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -42,6 +42,8 @@ interface Store {
   clearWages: (c: Pick<WageClear, 'staffId' | 'until' | 'total' | 'keys'>) => void
   settings: AppSettings
   saveSettings: (s: AppSettings) => void
+  receipt: ReceiptSettings
+  saveReceipt: (s: ReceiptSettings) => void
   shop: Shop
   saveShop: (s: Shop) => void
   /** เรียงตามลำดับแสดงผล — กลุ่มเรียงใน serviceGroups, บริการเรียงในกลุ่มตามลำดับใน services */
@@ -152,6 +154,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [wageClears, setWageClears] = useState<WageClear[]>([])
   const [settings, saveSettings] = useState(mock.defaultSettings)
   const [shop, saveShop] = useState(mock.defaultShop)
+  const [receipt, saveReceipt] = useState(mock.defaultReceipt)
   const [services, setServices] = useState(mock.services)
   const [serviceGroups, setGroups] = useState(mock.serviceGroups)
   const [addons, setAddons] = useState(mock.addons)
@@ -275,6 +278,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     clearWages: (c) => setWageClears((all) => [...all, { ...c, id: `w${Date.now()}`, date: todayISO(), at: nowMinutes() }]),
     settings,
     saveSettings,
+    receipt,
+    saveReceipt,
     shop,
     saveShop,
     serviceGroups,
