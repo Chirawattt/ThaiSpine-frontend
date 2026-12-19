@@ -25,7 +25,7 @@ export const methodLabel: Record<PayMethod, string> = {
 
 // สีประจำสถานะ ใช้ทั้งการ์ดในตารางคิวและจุดสีในแถบสรุป
 export const statusDot: Partial<Record<OrderStatus, string>> = {
-  booked: 'bg-wood-600',
+  booked: 'border-2 border-zinc-500 bg-white',
   in_service: 'bg-honey-500',
   completed: 'bg-leaf-600',
 }

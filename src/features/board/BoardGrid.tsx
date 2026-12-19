@@ -2,7 +2,7 @@ import { CircleCheck, Clock, HandCoins, HandHeart, RotateCcw, Star, User } from 
 import { useStore } from '../../mock/store'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { DndContext, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, paymentStatus } from '../../lib/format'
 import { paymentLabel } from '../../lib/labels'
 import type { Guest, Item, Order, OrderStatus, PaymentStatus } from '../../types'
@@ -55,7 +55,7 @@ const snapToGrid: Modifier = ({ transform }) => ({
 
 // 1 สถานะ = 1 สี (ตรงกับ statusDot ในแถบสรุปด้านบน)
 const cardTone: Record<OrderStatus, string> = {
-  booked: 'bg-wood-100 border-wood-600 text-ink',
+  booked: 'border border-zinc-300 border-l-zinc-500 bg-white text-ink',
   in_service: 'bg-honey-100 border-honey-500 text-ink',
   completed: 'bg-leaf-100 border-leaf-600 text-ink/70',
   no_show: 'bg-zinc-100 border-zinc-300 text-ink/45 line-through',
@@ -70,7 +70,10 @@ export function BoardGrid({
   onMove,
   isToday,
   readOnly,
+  corner,
 }: {
+  /** ของที่วางมุมซ้ายบนของตาราง (เหนือคอลัมน์ชื่อแถว) */
+  corner: ReactNode
   isToday: boolean
   /** วันที่ผ่านมาแล้ว: ดูได้อย่างเดียว ลาก/จองใหม่ไม่ได้ */
   readOnly: boolean
@@ -121,7 +124,7 @@ export function BoardGrid({
     <div ref={scroller} className="board-scroll h-full overflow-auto">
       <div className="relative" style={{ width: LABEL_W + width }}>
         <div className="sticky top-0 z-20 flex border-b border-wood-200 bg-paper">
-          <div className="sticky left-0 z-30 shrink-0 bg-paper" style={{ width: LABEL_W }} />
+          <div className="sticky left-0 z-30 flex shrink-0 border-r border-wood-200 bg-white" style={{ width: LABEL_W }}>{corner}</div>
           {hours.map((m) => (
             <div key={m} className="shrink-0 border-l border-wood-200 py-2 pl-1.5 text-xs text-ink/60" style={{ width: SLOT_W * 2 }}>
               {hhmm(m)}
@@ -205,7 +208,7 @@ function BoardCard({ card, readOnly, onOpen }: { card: Card; readOnly: boolean; 
       <span className="flex min-w-0 items-center gap-1">
         <User size={13} className="shrink-0 opacity-55" aria-hidden />
         <span className="min-w-0 truncate text-[13px] font-semibold">{guest.name}</span>
-        {item.isRequest && <Star size={12} className="shrink-0 fill-current opacity-70" aria-hidden />}
+        {item.isRequest && <Star size={13} className="shrink-0 fill-amber-400 text-amber-500" aria-hidden />}
         <span className="ml-auto shrink-0">
           {w >= BADGE_TEXT_MIN_W ? <span className={`rounded-full px-1.5 py-px whitespace-nowrap ${payTone[pay]}`}>{paymentLabel[pay]}</span> : <PayIcon pay={pay} />}
         </span>

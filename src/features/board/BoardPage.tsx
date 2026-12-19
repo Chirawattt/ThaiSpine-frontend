@@ -1,4 +1,4 @@
-import { Plus, ShoppingBag, Ticket } from 'lucide-react'
+import { BedSingle, Plus, ShoppingBag, Ticket, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -78,45 +78,32 @@ export function BoardPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 pt-5 pb-4">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-wood-200 px-5 pt-5 pb-4">
         <h1 className="text-2xl font-semibold">ตารางคิว</h1>
         <DateNav date={date} onChange={setDate} />
-
-        <dl className="ml-auto flex gap-4 text-sm text-ink/60">
+        {/* สรุปของวันที่เลือก วางติดตัวเลือกวัน */}
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink/60">
           <Stat label="จองแล้ว" value={counts.booked} dot={statusDot.booked} />
           <Stat label="กำลังนวด" value={counts.inService} dot={statusDot.in_service} />
           <Stat label="เสร็จแล้ว" value={counts.completed} dot={statusDot.completed} />
           <Stat label="ยังไม่ชำระ" value={counts.unpaid} />
         </dl>
 
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={0}
-          value={view}
-          onValueChange={(v) => v && setView(v as 'staff' | 'bed')}
-          aria-label="มุมมอง"
-        >
-          {(['staff', 'bed'] as const).map((v) => (
-            <ToggleGroupItem key={v} value={v} className="px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900">
-              {v === 'staff' ? 'ตามหมอ' : 'ตามเตียง'}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-
-        <Button variant="outline" onClick={() => withShift(() => navigate('/sale'))}>
-          <ShoppingBag /> ขายสินค้า
-        </Button>
-        <Button variant="outline" onClick={() => withShift(() => navigate('/sale/package'))}>
-          <Ticket /> ขายแพ็กเกจ/วอเชอร์
-        </Button>
-        <Button
-          disabled={isPast}
-          title={isPast ? 'วันที่ผ่านมาแล้วจองไม่ได้' : undefined}
-          onClick={() => navigate(`/booking?date=${date}`)}
-        >
-          <Plus /> จองคิว
-        </Button>
+        <div className="flex flex-wrap gap-3 sm:ml-auto sm:justify-end">
+          <Button variant="outline" onClick={() => withShift(() => navigate('/sale'))}>
+            <ShoppingBag /> ขายสินค้า
+          </Button>
+          <Button variant="outline" onClick={() => withShift(() => navigate('/sale/package'))}>
+            <Ticket /> ขายแพ็กเกจ/วอเชอร์
+          </Button>
+          <Button
+            disabled={isPast}
+            title={isPast ? 'วันที่ผ่านมาแล้วจองไม่ได้' : undefined}
+            onClick={() => navigate(`/booking?date=${date}`)}
+          >
+            <Plus /> จองคิว
+          </Button>
+        </div>
       </header>
 
       <div className="min-h-0 flex-1">
@@ -128,6 +115,22 @@ export function BoardPage() {
           readOnly={isPast}
           onCard={setSelected}
           onMove={move}
+          corner={
+            <ToggleGroup
+              type="single"
+              spacing={0}
+              className="w-full items-stretch rounded-none"
+              value={view}
+              onValueChange={(v) => v && setView(v as 'staff' | 'bed')}
+              aria-label="มุมมอง"
+            >
+              {(['staff', 'bed'] as const).map((v) => (
+                <ToggleGroupItem key={v} value={v} className="h-12 flex-1 gap-1 rounded-none! px-1! data-[state=off]:cursor-pointer data-[state=off]:bg-wood-100 data-[state=off]:text-wood-900 data-[state=off]:hover:bg-wood-200 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                  {v === 'staff' ? <><UserRound aria-hidden /> ตามหมอ</> : <><BedSingle aria-hidden /> ตามเตียง</>}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          }
           onEmpty={(rowId, start) =>
             navigate(`/booking?date=${date}&start=${start}${rowId === NONE ? '' : `&${view}=${rowId}`}`)
           }
