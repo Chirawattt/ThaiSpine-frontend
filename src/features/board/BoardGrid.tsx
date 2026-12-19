@@ -2,7 +2,7 @@ import { CircleCheck, Clock, HandCoins, HandHeart, RotateCcw, Star, User } from 
 import { useStore } from '../../mock/store'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { DndContext, MouseSensor, TouchSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DAY_END, DAY_START, hhmm, nowMinutes, paymentStatus } from '../../lib/format'
 import { paymentLabel } from '../../lib/labels'
 import type { Guest, Item, Order, OrderStatus, PaymentStatus } from '../../types'
@@ -82,7 +82,14 @@ export function BoardGrid({
 }) {
   const width = px(DAY_END)
   const hours = Array.from({ length: (DAY_END - DAY_START) / 60 }, (_, i) => DAY_START + i * 60)
-  const now = nowMinutes()
+  const slots = Array.from({ length: (DAY_END - DAY_START) / SLOT }, (_, i) => DAY_START + i * SLOT)
+  const [now, setNow] = useState(nowMinutes)
+  // เดินตามเวลาจริง ไม่งั้นเส้นกับป้ายเวลาค้างจนกว่าจะมีอย่างอื่นทำให้วาดใหม่
+  useEffect(() => {
+    const timer = setInterval(() => setNow(nowMinutes()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  const showNow = isToday && now >= DAY_START && now < DAY_END
   const scroller = useRef<HTMLDivElement>(null)
   const justDragged = useRef(false)
   // เมาส์: ขยับ 6px ถึงเริ่มลาก (คลิกเฉย ๆ ยังเปิดรายละเอียด) · จอสัมผัส: กดค้าง 250ms ถึงลาก (ปัดเลื่อนตารางได้ตามปกติ)
@@ -120,6 +127,12 @@ export function BoardGrid({
               {hhmm(m)}
             </div>
           ))}
+          {/* อยู่ในหัวตารางจึงเห็นตลอดแม้เลื่อนลง · คอลัมน์ชื่อ (z-30) บังเมื่อเลื่อนเลยไป */}
+          {showNow && (
+            <span className="pointer-events-none absolute -bottom-px -translate-x-1/2 rounded bg-danger px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums" style={{ left: LABEL_W + px(now) }} aria-hidden>
+              {hhmm(now)}
+            </span>
+          )}
         </div>
 
         {rows.map((row) => (
@@ -134,19 +147,15 @@ export function BoardGrid({
                 {row.sub && <div className="truncate text-xs text-ink/55">{row.sub}</div>}
               </div>
             </div>
-            <div
-              className={`relative shrink-0 ${readOnly ? '' : 'cursor-cell'}`}
-              style={{
-                width,
-                height: ROW_H,
-                backgroundImage: `repeating-linear-gradient(to right, var(--color-wood-100) 0 1px, transparent 1px ${SLOT_W}px)`,
-              }}
-              onClick={(e) => {
-                if (readOnly || e.target !== e.currentTarget) return
-                const slot = Math.floor(e.nativeEvent.offsetX / SLOT_W)
-                onEmpty(row.id, DAY_START + slot * SLOT)
-              }}
-            >
+            <div className="relative flex shrink-0" style={{ width, height: ROW_H }}>
+              {slots.map((m) => (
+                <div
+                  key={m}
+                  className={`shrink-0 border-l border-wood-100 ${readOnly ? '' : 'cursor-cell hover:bg-wood-100/70'}`}
+                  style={{ width: SLOT_W }}
+                  onClick={readOnly ? undefined : () => onEmpty(row.id, m)}
+                />
+              ))}
               {cards
                 .filter((c) => c.rowId === row.id)
                 .map((c) => (
@@ -156,7 +165,7 @@ export function BoardGrid({
           </div>
         ))}
 
-        {isToday && now >= DAY_START && now < DAY_END && (
+        {showNow && (
           <div className="pointer-events-none absolute top-0 bottom-0 z-[5] w-0.5 bg-danger" style={{ left: LABEL_W + px(now) }} aria-label={`เวลาตอนนี้ ${hhmm(now)}`} />
         )}
       </div>
