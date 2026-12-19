@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { baht, canEditAddons, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus } from '../../lib/format'
+import { baht, canEditAddons, isSaleOnly, DAY_END, DAY_START, hhmm, orderTotal, paidAmount, paymentStatus, thaiDateShort } from '../../lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '../../lib/labels'
 import { cancelReasons } from '../../mock/data'
 import { useStore } from '../../mock/store'
@@ -16,7 +16,7 @@ import { AddonPicker } from '../booking/AddonPicker'
 import { ReceiptModal } from '../payment/ReceiptModal'
 
 export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-  const { orders, staff, beds, services, addons, channels, payChannels, updateOrder, setItemAddons, withShift } = useStore()
+  const { orders, staff, beds, services, addons, channels, customers, payChannels, updateOrder, setItemAddons, withShift } = useStore()
   const navigate = useNavigate()
   const [cancelling, setCancelling] = useState(false)
   const [printing, setPrinting] = useState(false)
@@ -29,6 +29,14 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
   const channel = channels.find((c) => c.id === order.channelId)
   const total = orderTotal(order)
   const set = (status: typeof order.status) => updateOrder(order.id, { status })
+  const items = order.guests.flatMap((g) => g.items)
+  const customerName = order.buyer?.name || order.packageSale?.customerName || order.guests.map((g) => g.name).join(', ')
+  const phone = order.phone || customers.find((c) => c.id === (order.guests[0]?.customerId ?? order.buyer?.customerId))?.phone
+  // บิลขายอย่างเดียวไม่มีคิว → ใช้เวลาปิดบิล/รับเงินแทน
+  const billedAt = order.soldAt ?? order.payments[0]?.at
+  const time = items.length
+    ? `${hhmm(Math.min(...items.map((i) => i.start)))}–${hhmm(Math.max(...items.map((i) => i.start + i.duration)))}`
+    : billedAt === undefined ? '' : hhmm(billedAt)
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
@@ -40,14 +48,18 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
               <span className="rounded-full bg-wood-100 px-2 py-0.5 text-wood-800">{statusLabel[order.status]}</span>
               <span className={`rounded-full px-2 py-0.5 ${pay === 'paid' ? 'bg-leaf-100 text-leaf-600' : 'bg-honey-100 text-honey-600'}`}>{paymentLabel[pay]}</span>
-              {isSaleOnly(order) ? <span className="rounded-full border border-wood-200 px-2 py-0.5">{order.packageSale ? 'ขายแพ็กเกจ' : order.voucherSale ? 'ขายวอเชอร์' : 'ขายสินค้า'}</span> : <span className="rounded-full border border-wood-200 px-2 py-0.5">{channel?.name}{order.agencyRef && ` ${order.agencyRef}`}</span>}
+              {isSaleOnly(order) && <span className="rounded-full border border-wood-200 px-2 py-0.5">{order.packageSale ? 'ขายแพ็กเกจ' : order.voucherSale ? 'ขายวอเชอร์' : 'ขายสินค้า'}</span>}
             </div>
           </div>
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {order.buyer && <p className="text-sm">ผู้ซื้อ {order.buyer.name}</p>}
-          {order.phone && <p className="text-sm">โทร {order.phone}</p>}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-wood-100 pb-4 text-sm">
+            <Info label={isSaleOnly(order) ? 'ผู้ซื้อ' : 'ลูกค้า'} value={customerName} />
+            <Info label="เบอร์โทร" value={phone} />
+            <Info label="วันที่และเวลา" value={`${thaiDateShort(order.date)}${time && ` · ${time}`}`} />
+            <Info label="ช่องทางการจอง" value={isSaleOnly(order) ? '' : [channel?.name, order.agencyRef].filter(Boolean).join(' ')} />
+          </dl>
           {order.note && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm">{order.note}</p>}
           {order.payNote && <p className="rounded-lg border border-wood-200 px-3 py-2 text-sm">หมายเหตุการชำระ: {order.payNote}</p>}
 
@@ -177,6 +189,15 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
       </SheetContent>
       {printing && <ReceiptModal order={order} onClose={() => setPrinting(false)} />}
     </Sheet>
+  )
+}
+
+function Info({ label, value }: { label: string; value?: string }) {
+  return (
+    <div>
+      <dt className="text-ink/55">{label}</dt>
+      <dd className="mt-0.5 font-medium">{value || '-'}</dd>
+    </div>
   )
 }
 
