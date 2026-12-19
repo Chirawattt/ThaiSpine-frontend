@@ -159,16 +159,19 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
           )}
         </div>
 
-        <footer className="flex flex-wrap gap-2 border-t border-wood-100 px-5 py-3.5">
-          {order.status === 'booked' && <Button variant="outline" onClick={() => set('in_service')}>เริ่มบริการ</Button>}
-          {order.status === 'in_service' && <Button variant="outline" onClick={() => set('completed')}>จบบริการ</Button>}
-          {order.status === 'booked' && pay === 'unpaid' && <Button variant="outline" onClick={() => set('no_show')}>ลูกค้าไม่มา</Button>}
-          {['booked', 'in_service'].includes(order.status) && pay === 'unpaid' && !cancelling && (
-            <Button variant="destructive" onClick={() => setCancelling(true)}>ยกเลิก</Button>
-          )}
-          {pay === 'paid' && <Button variant="outline" onClick={() => setPrinting(true)}>พิมพ์ใบเสร็จ</Button>}
+        {/* แถวบน = จัดการคิว (กว้างเท่ากัน) · แถวล่าง = ชำระเงิน เต็มแถวเสมอ */}
+        <footer className="space-y-2 border-t border-wood-100 px-5 py-3.5">
+          <div className="flex gap-2 *:flex-1 empty:hidden">
+            {order.status === 'booked' && <Button variant="outline" onClick={() => set('in_service')}>เริ่มบริการ</Button>}
+            {order.status === 'in_service' && <Button variant="outline" onClick={() => set('completed')}>จบบริการ</Button>}
+            {order.status === 'booked' && pay === 'unpaid' && <Button variant="outline" onClick={() => set('no_show')}>ลูกค้าไม่มา</Button>}
+            {['booked', 'in_service'].includes(order.status) && pay === 'unpaid' && !cancelling && (
+              <Button variant="destructive" onClick={() => setCancelling(true)}>ยกเลิก</Button>
+            )}
+            {pay === 'paid' && <Button variant="outline" onClick={() => setPrinting(true)}>พิมพ์ใบเสร็จ</Button>}
+          </div>
           {order.status !== 'cancelled' && order.status !== 'no_show' && pay !== 'paid' && (
-            <Button className="ml-auto" onClick={() => withShift(() => navigate(`/payment/${order.id}`))}>ชำระเงิน</Button>
+            <Button size="lg" className="w-full" onClick={() => withShift(() => navigate(`/payment/${order.id}`))}>ชำระเงิน</Button>
           )}
         </footer>
       </SheetContent>
