@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ALL, type DataTableState } from '@/lib/table'
 
-export function DataTable<R>({ table: t, rowKey, onRowClick, rowClassName }: { table: DataTableState<R>; rowKey: (r: R) => string; onRowClick?: (r: R) => void; rowClassName?: (r: R) => string }) {
+export function DataTable<R>({ table: t, rowKey, onRowClick, rowClassName, rowMark }: { table: DataTableState<R>; rowKey: (r: R) => string; onRowClick?: (r: R) => void; rowClassName?: (r: R) => string; /** คลาสสีของแถบหน้าแถว (เพื่อการกวาดตา — ความหมายต้องมีเป็นข้อความในคอลัมน์ด้วย) */ rowMark?: (r: R) => string }) {
   return (
     <div className="rounded-xl border border-wood-200 bg-white">
       <Table>
@@ -15,7 +15,7 @@ export function DataTable<R>({ table: t, rowKey, onRowClick, rowClassName }: { t
               const active = t.sort.key === c.key
               const Icon = !active ? ArrowUpDown : t.sort.dir === 1 ? ArrowUp : ArrowDown
               return (
-                <TableHead key={c.key} className={c.right ? 'text-right' : ''} aria-sort={active ? (t.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+                <TableHead key={c.key} className={`${c.right ? 'text-right' : ''} ${rowMark ? 'first:pl-4' : ''}`} aria-sort={active ? (t.sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
                   <button
                     className={`-mx-2 inline-flex min-h-9 items-center gap-1 rounded-md px-2 hover:bg-muted ${active ? 'font-semibold text-ink' : 'text-ink/55'}`}
                     onClick={() => t.sortBy(c.key)}
@@ -31,8 +31,11 @@ export function DataTable<R>({ table: t, rowKey, onRowClick, rowClassName }: { t
         <TableBody>
           {t.rows.map((r) => (
             <TableRow key={rowKey(r)} className={`h-12 ${onRowClick ? 'cursor-pointer' : ''} ${rowClassName?.(r) ?? ''}`} onClick={() => onRowClick?.(r)}>
-              {t.shown.map((c) => (
-                <TableCell key={c.key} className={`${c.className ?? ''} ${c.right ? 'text-right' : ''}`}>{c.cell(r)}</TableCell>
+              {t.shown.map((c, i) => (
+                <TableCell key={c.key} className={`${c.className ?? ''} ${c.right ? 'text-right' : ''} ${rowMark ? 'first:relative first:pl-4' : ''}`}>
+                  {rowMark && i === 0 && <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${rowMark(r)}`} />}
+                  {c.cell(r)}
+                </TableCell>
               ))}
             </TableRow>
           ))}

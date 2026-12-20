@@ -9,7 +9,7 @@ import { ALL, downloadCsv, useDataTable } from '@/lib/table'
 import { useStore } from '@/mock/store'
 import type { OrderStatus, PaymentStatus } from '@/types'
 import { OrderDrawer } from '../board/OrderDrawer'
-import { live, orderColumns, toRow } from './orderColumns'
+import { live, orderColumns, statusMark, toRow } from './orderColumns'
 import { RangePicker } from './RangePicker'
 
 export function HistoryPage() {
@@ -83,7 +83,7 @@ export function HistoryPage() {
             <p className="mt-1 text-sm text-ink/60">{filtered ? 'ลองล้างตัวกรอง หรือเปลี่ยนช่วงวันที่' : 'ช่วงวันที่นี้ยังไม่มีออเดอร์ ลองเลือกช่วงอื่น'}</p>
           </div>
         ) : (
-          <DataTable table={table} rowKey={(r) => r.o.id} onRowClick={(r) => setSelected(r.o.id)} rowClassName={(r) => (r.o.status === 'cancelled' ? 'text-ink/45' : '')} />
+          <DataTable table={table} rowKey={(r) => r.o.id} onRowClick={(r) => setSelected(r.o.id)} rowMark={statusMark} rowClassName={(r) => (r.o.status === 'cancelled' ? 'text-ink/45' : '')} />
         )}
       </div>
 

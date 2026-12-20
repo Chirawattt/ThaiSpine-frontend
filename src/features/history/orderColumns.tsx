@@ -1,3 +1,4 @@
+import { CircleCheck, HandCoins, RotateCcw } from 'lucide-react'
 import { baht, hhmm, orderItems, orderTotal, paymentStatus, thaiDateShort } from '@/lib/format'
 import { methodLabel, paymentLabel, statusDot, statusLabel } from '@/lib/labels'
 import type { Column } from '@/lib/table'
@@ -32,6 +33,8 @@ export type OrderRow = ReturnType<typeof toRow>
 const statusOrder = Object.keys(statusLabel)
 const payOrder = Object.keys(paymentLabel)
 export const live = (r: OrderRow) => r.o.status !== 'cancelled' && r.o.status !== 'no_show'
+/** สีแถบหน้าแถว = สถานะบริการ (ชุดสีเดียวกับจุดในคอลัมน์สถานะ; จองแล้วทึบเพราะแถบแคบ) */
+export const statusMark = (r: OrderRow) => (!live(r) ? 'bg-zinc-300' : r.o.status === 'booked' ? 'bg-zinc-500' : statusDot[r.o.status]!)
 
 // คอลัมน์กำหนดที่เดียว ใช้ทั้งหัวตาราง การเรียง และไฟล์ Excel
 export const orderColumns: Column<OrderRow>[] = [
@@ -54,10 +57,16 @@ export const orderColumns: Column<OrderRow>[] = [
       </span>
     ) },
   { key: 'pay', label: 'การชำระ', sort: (r) => payOrder.indexOf(r.pay), csv: (r) => paymentLabel[r.pay],
-    cell: (r) => (
-      <span className={`rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${(r.pay === 'unpaid' || r.pay === 'partial') && live(r) ? 'font-medium ring-1 ring-ink/25' : 'text-ink/55'}`}>
-        {paymentLabel[r.pay]}
-      </span>
-    ) },
+    cell: (r) => {
+      // ยกเลิก/ไม่มา ไม่ต้องตามเก็บเงิน → ไม่ลงสี
+      const Icon = r.pay === 'paid' ? CircleCheck : r.pay === 'refunded' ? RotateCcw : HandCoins
+      const tone = !live(r) || r.pay === 'refunded' ? '' : r.pay === 'paid' ? 'text-leaf-600' : 'font-semibold text-honey-600'
+      return (
+        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${tone}`}>
+          <Icon className="size-4" aria-hidden />
+          {paymentLabel[r.pay]}
+        </span>
+      )
+    } },
 ]
 

@@ -11,7 +11,7 @@ import { baht, hhmm, thaiDateLong, thaiDateShort, todayISO } from '@/lib/format'
 import { useDataTable } from '@/lib/table'
 import { useStore } from '@/mock/store'
 import { OrderDrawer } from '../board/OrderDrawer'
-import { orderColumns, toRow } from '../history/orderColumns'
+import { orderColumns, statusMark, toRow } from '../history/orderColumns'
 import { CustomerDialog } from './CustomerDialog'
 import { PackageHistory } from './PackageHistory'
 
@@ -164,7 +164,7 @@ export function CustomerDetailPage() {
               {s.orders.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-wood-200 bg-white px-6 py-10 text-center text-sm text-ink/60">ยังไม่มีออเดอร์ กด "จองคิว" เพื่อจองให้ลูกค้าคนนี้</div>
               ) : (
-                <DataTable table={table} rowKey={(r) => r.o.id} onRowClick={(r) => setSelected(r.o.id)} rowClassName={(r) => (r.o.status === 'cancelled' ? 'text-ink/45' : '')} />
+                <DataTable table={table} rowKey={(r) => r.o.id} onRowClick={(r) => setSelected(r.o.id)} rowMark={statusMark} rowClassName={(r) => (r.o.status === 'cancelled' ? 'text-ink/45' : '')} />
               )}
             </>
           )}
