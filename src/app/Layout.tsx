@@ -1,6 +1,6 @@
-import { BedDouble, ContactRound, Headset, ShieldCheck, Receipt, CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, ReceiptText, Repeat, Settings, SlidersHorizontal, Store, TicketPercent, UserRound, UserCheck, Users, Wallet, WalletCards } from 'lucide-react'
+import { BedDouble, ContactRound, Headset, ShieldCheck, Receipt, CalendarClock, ChartColumn, ChevronDown, HandCoins, HandHeart, PanelLeftClose, PanelLeftOpen, LogOut, ReceiptText, Settings, SlidersHorizontal, Store, TicketPercent, UserRound, UserCheck, Users, Wallet, WalletCards } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { drawerCash } from '@/lib/cashier'
 import { baht } from '@/lib/format'
@@ -50,7 +50,7 @@ const menu: MenuItem[] = [
 const KEY = 'thaispine.sidebar'
 
 export function Layout() {
-  const { shiftPrompt, shift, withShift, users, currentUserId } = useStore()
+  const { shiftPrompt, shift, withShift, users, currentUserId, logout } = useStore()
   const me = users.find((u) => u.id === currentUserId)
   const { pathname } = useLocation()
   // ผู้ใช้กาง/หุบเองเป็นหลัก ไม่งั้นกางตามหมวดที่อยู่
@@ -66,6 +66,8 @@ export function Layout() {
       return !o
     })
   const Toggle = open ? PanelLeftClose : PanelLeftOpen
+
+  if (!currentUserId) return <Navigate to="/login" replace />
 
   return (
     <div className="flex h-dvh">
@@ -194,10 +196,11 @@ export function Layout() {
           {open && me && <div className="truncate font-medium text-white">{me.firstName} ({roleLabel[me.role]})</div>}
           <button
             className={`mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg text-wood-200 hover:text-white ${open ? '' : 'justify-center px-3 hover:bg-white/8'}`}
-            title="สลับผู้ใช้"
-            aria-label="สลับผู้ใช้"
+            title="ออกจากระบบ"
+            aria-label="ออกจากระบบ"
+            onClick={logout}
           >
-            <Repeat size={16} /> {open && 'สลับผู้ใช้'}
+            <LogOut size={16} /> {open && 'ออกจากระบบ'}
           </button>
         </div>
       </nav>

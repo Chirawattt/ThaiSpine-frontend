@@ -255,9 +255,6 @@ export const users: User[] = [
   { id: 'u1', userId: 'owner', firstName: 'สมหญิง', lastName: 'ตัวอย่าง', email: 'owner@example.com', phone: '0800000001', role: 'owner', active: true, passwordSet: true, pinSet: true },
   { id: 'u2', userId: 'nam', firstName: 'น้ำ', lastName: 'ตัวอย่าง', email: 'nam@example.com', phone: '0800000002', role: 'manager', active: true, passwordSet: true, pinSet: true },
 ]
-/** ผู้ใช้ที่ล็อกอินอยู่ (จำลอง จนกว่าจะมีระบบล็อกอิน) */
-export const currentUserId = 'u2'
-
 export const defaultReceipt: ReceiptSettings = {
   nameTh: defaultShop.info.name, addressTh: defaultShop.info.address, nameEn: 'Thai Spine', addressEn: '123 Example Road, Example District, Example Province 10000',
   phone: defaultShop.info.phone, taxId: '', logo: '/logo-black.png', kind: 'receipt', lang: 'th', group: 'item', nameMode: 'nickname', customerInfo: 'name',

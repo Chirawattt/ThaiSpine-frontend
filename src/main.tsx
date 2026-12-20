@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { Layout } from './app/Layout'
+import { LoginPage } from './features/auth/LoginPage'
 import { AttendancePage } from './features/attendance/AttendancePage'
 import { BoardPage } from './features/board/BoardPage'
 import { BookingPage } from './features/booking/BookingPage'
@@ -29,6 +30,7 @@ import './index.css'
 import { StoreProvider } from './mock/store'
 
 const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
   {
     element: <Layout />,
     children: [

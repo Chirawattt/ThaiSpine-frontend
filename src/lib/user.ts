@@ -53,6 +53,13 @@ export function secretError(kind: 'password' | 'pin', value: string, confirm: st
   return value === confirm ? '' : 'กรอกสองครั้งไม่ตรงกัน'
 }
 
+/** หาผู้ใช้จากช่องล็อกอิน (User ID / อีเมล / เบอร์โทร) — เฉพาะคนที่ใช้งานอยู่และตั้งรหัสผ่านแล้ว */
+export function findLoginUser(identifier: string, all: User[]): User | undefined {
+  const q = identifier.trim().toLowerCase()
+  if (!q) return
+  return all.find((u) => u.active && u.passwordSet && (u.userId.toLowerCase() === q || u.email.toLowerCase() === q || samePhone(u.phone, q)))
+}
+
 export function matchesUser(u: User, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true

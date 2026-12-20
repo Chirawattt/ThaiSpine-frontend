@@ -13,6 +13,7 @@ npm run check    # ตรวจกติกาตัดแพ็กเกจ/ว
 
 | หน้า | ไฟล์ |
 |---|---|
+| ล็อกอิน (`/login`, จำลอง: รหัสผ่านใส่อะไรก็ได้) | `src/features/auth/LoginPage.tsx` |
 | ตารางคิว + รายละเอียดออเดอร์ | `src/features/board/` |
 | จองคิว (หน้าเต็ม `/booking`) | `src/features/booking/BookingPage.tsx`, กติกาเวลา/คิวชนใน `src/lib/booking.ts` |
 | ชำระเงินออเดอร์ (หน้าเต็ม `/payment/:id`, จ่ายบางส่วนได้) | `src/features/payment/PaymentPage.tsx` · โครงหน้าชำระร่วมกับหน้าขาย `Checkout.tsx` · กติกาคิดเงินร่วม `useBill.ts` + `src/lib/payment.ts` |

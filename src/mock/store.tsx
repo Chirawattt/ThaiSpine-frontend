@@ -9,7 +9,7 @@ import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
 import { payBlock } from '../lib/payment'
-import { userErrors, userGuard } from '../lib/user'
+import { findLoginUser, userErrors, userGuard } from '../lib/user'
 import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
@@ -98,7 +98,10 @@ interface Store {
   setStaff: (s: Staff[]) => void
   /** ผู้มีสิทธิ์เข้าใช้ระบบ (รวมที่พักงาน) */
   users: User[]
+  /** '' = ยังไม่ล็อกอิน */
   currentUserId: string
+  login: (identifier: string, password: string, remember: boolean) => boolean
+  logout: () => void
   saveUser: (u: User) => string | null
   deleteUser: (id: string) => string | null
   /** ช่องทางการจอง (รวมที่ปิดใช้งาน) — walkin เป็นช่องทางประจำร้าน แก้/ลบไม่ได้ */
@@ -156,6 +159,8 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null)
 
+const SESSION = 'thaispine.session'
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState(mock.orders)
   const [staff, setStaff] = useState(mock.staff)
@@ -164,6 +169,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [nationalities, setNationalities] = useState(mock.nationalities)
   const [channels, setChannels] = useState(mock.channels)
   const [users, setUsers] = useState(mock.users)
+  const [currentUserId, setCurrentUserId] = useState(() => {
+    const saved = sessionStorage.getItem(SESSION) ?? localStorage.getItem(SESSION)
+    return mock.users.find((u) => u.id === saved && u.active)?.id ?? ''
+  })
   const [payChannels, setPayChannels] = useState(mock.payChannels)
   const [occupations, setOccupations] = useState(mock.occupations)
   const [rooms, setRooms] = useState(mock.rooms)
@@ -511,10 +520,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
     users,
-    currentUserId: mock.currentUserId,
+    currentUserId,
+    // shortcut: ไม่ได้เก็บรหัสผ่านไว้ รหัสอะไรก็ผ่าน — backend ต้องตรวจ hash และออก token เอง
+    login: (identifier, password, remember) => {
+      const u = password ? findLoginUser(identifier, users) : undefined
+      if (!u) return false
+      sessionStorage.removeItem(SESSION)
+      localStorage.removeItem(SESSION)
+      ;(remember ? localStorage : sessionStorage).setItem(SESSION, u.id)
+      setCurrentUserId(u.id)
+      return true
+    },
+    logout: () => {
+      sessionStorage.removeItem(SESSION)
+      localStorage.removeItem(SESSION)
+      setCurrentUserId('')
+    },
     saveUser: (u) => {
       const old = users.find((x) => x.id === u.id)
-      const err = Object.values(userErrors(u, users))[0] ?? (old ? userGuard(old, u, users, mock.currentUserId) : null)
+      const err = Object.values(userErrors(u, users))[0] ?? (old ? userGuard(old, u, users, currentUserId) : null)
       if (err) return err
       const next: User = { ...u, userId: u.userId.trim(), firstName: u.firstName.trim(), lastName: u.lastName.trim(), email: u.email.trim(), phone: u.phone.replace(/[\s-]/g, '') }
       setUsers((all) => (old ? all.map((x) => (x.id === u.id ? next : x)) : [...all, next]))
@@ -523,7 +547,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deleteUser: (id) => {
       const old = users.find((x) => x.id === id)
       if (!old) return null
-      const err = userGuard(old, null, users, mock.currentUserId)
+      const err = userGuard(old, null, users, currentUserId)
       if (err) return err
       setUsers((all) => all.filter((x) => x.id !== id))
       return null
