@@ -1,4 +1,4 @@
-import { BedSingle, CalendarClock, Check, Clock, HandCoins, HandHeart, MessageCircle, MoveRight, Phone, Play, Printer, ShoppingBag, Star, Ticket, User, UserRound, UserX, X, type LucideIcon } from 'lucide-react'
+import { BedSingle, Check, Clock, HandCoins, HandHeart, MoveRight, Play, Printer, ShoppingBag, Star, Ticket, UserRound, UserX, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -55,10 +55,10 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-wood-100 pb-4 text-sm">
-            <Info icon={User} label={isSaleOnly(order) ? 'ผู้ซื้อ' : 'ลูกค้า'} value={customerName} />
-            <Info icon={Phone} label="เบอร์โทร" value={phone} />
-            <Info icon={CalendarClock} label="วันที่และเวลา" value={`${thaiDateShort(order.date)}${time && ` · ${time}`}`} />
-            <Info icon={MessageCircle} label="ช่องทางการจอง" value={isSaleOnly(order) ? '' : [channel?.name, order.agencyRef].filter(Boolean).join(' ')} />
+            <Info label={isSaleOnly(order) ? 'ผู้ซื้อ' : 'ลูกค้า'} value={customerName} />
+            <Info label="เบอร์โทร" value={phone} />
+            <Info label="วันที่และเวลา" value={`${thaiDateShort(order.date)}${time && ` · ${time}`}`} />
+            <Info label="ช่องทางการจอง" value={isSaleOnly(order) ? '' : [channel?.name, order.agencyRef].filter(Boolean).join(' ')} />
           </dl>
           {order.note && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm">{order.note}</p>}
           {order.payNote && <p className="rounded-lg border border-wood-200 px-3 py-2 text-sm">หมายเหตุการชำระ: {order.payNote}</p>}
@@ -196,10 +196,10 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
   )
 }
 
-function Info({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string }) {
+function Info({ label, value }: { label: string; value?: string }) {
   return (
     <div>
-      <dt className="flex items-center gap-1.5 text-ink/55"><Icon className="size-3.5" aria-hidden />{label}</dt>
+      <dt className="text-ink/55">{label}</dt>
       <dd className="mt-0.5 font-medium">{value || '-'}</dd>
     </div>
   )
