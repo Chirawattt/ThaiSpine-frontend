@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarPlus, Pencil, Plus, Tag } from 'lucide-react'
+import { ArrowLeft, Calculator, CalendarCheck, CalendarPlus, Clock, HandHeart, HeartPulse, Pencil, Plus, ReceiptText, Tag, Ticket, User, Wallet, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ColumnMenu, DataTable } from '@/components/DataTable'
@@ -50,10 +50,10 @@ export function CustomerDetailPage() {
   const tabs = (
     <ToggleGroup type="single" variant="outline" spacing={0} value={tab} onValueChange={(v) => v && setTab(v as typeof tab)} aria-label="ประวัติ">
       <ToggleGroupItem value="orders" className="px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900">
-        ออเดอร์ ({s.orders.length})
+        <ReceiptText aria-hidden /> ออเดอร์ ({s.orders.length})
       </ToggleGroupItem>
       <ToggleGroupItem value="packages" className="px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900">
-        แพ็กเกจ ({packages.length})
+        <Ticket aria-hidden /> แพ็กเกจ ({packages.length})
       </ToggleGroupItem>
     </ToggleGroup>
   )
@@ -89,14 +89,14 @@ export function CustomerDetailPage() {
         </header>
 
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="ยอดซื้อรวม" value={`฿${baht(s.spent)}`} />
-          <Stat label="จำนวนครั้งที่มา" value={`${s.visits} ครั้ง`} />
-          <Stat label="เฉลี่ยต่อครั้ง" value={s.visits ? `฿${baht(Math.round(s.spent / s.visits))}` : '—'} />
-          <Stat label="มาล่าสุด" value={s.last ? thaiDateShort(s.last.date) : '—'} sub={s.last ? `${hhmm(s.last.start)} น.` : 'ยังไม่เคยมาใช้บริการ'} />
+          <Stat icon={Wallet} label="ยอดซื้อรวม" value={`฿${baht(s.spent)}`} />
+          <Stat icon={CalendarCheck} label="จำนวนครั้งที่มา" value={`${s.visits} ครั้ง`} />
+          <Stat icon={Calculator} label="เฉลี่ยต่อครั้ง" value={s.visits ? `฿${baht(Math.round(s.spent / s.visits))}` : '—'} />
+          <Stat icon={Clock} label="มาล่าสุด" value={s.last ? thaiDateShort(s.last.date) : '—'} sub={s.last ? `${hhmm(s.last.start)} น.` : 'ยังไม่เคยมาใช้บริการ'} />
         </dl>
 
         <div className="grid gap-4 lg:grid-cols-3">
-          <Card title="ข้อมูลลูกค้า">
+          <Card icon={User} title="ข้อมูลลูกค้า">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <Info label="เบอร์โทร" value={c.phone} />
               <Info label="ชื่อ-นามสกุล" value={fullName(c)} />
@@ -112,7 +112,7 @@ export function CustomerDetailPage() {
             </dl>
           </Card>
 
-          <Card title="ความต้องการพิเศษ">
+          <Card icon={HeartPulse} title="ความต้องการพิเศษ">
             {c.notes.length === 0 ? (
               <p className="text-sm text-ink/55">ยังไม่มีบันทึก</p>
             ) : (
@@ -139,7 +139,7 @@ export function CustomerDetailPage() {
             </form>
           </Card>
 
-          <Card title="หมอประจำ และบริการที่ใช้บ่อย">
+          <Card icon={HandHeart} title="หมอประจำ และบริการที่ใช้บ่อย">
             <Ranking
               empty="ยังไม่มีข้อมูล"
               items={s.topStaff.map(([sid, n]) => {
@@ -177,20 +177,20 @@ export function CustomerDetailPage() {
   )
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ icon: Icon, label, value, sub }: { icon: LucideIcon; label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-xl border border-wood-200 bg-white px-4 py-3">
-      <dt className="text-sm text-ink/60">{label}</dt>
+      <dt className="flex items-center gap-1.5 text-sm text-ink/60"><Icon className="size-4 text-wood-600" aria-hidden />{label}</dt>
       <dd className="mt-0.5 text-2xl font-semibold">{value}</dd>
       {sub && <dd className="text-xs text-ink/55">{sub}</dd>}
     </div>
   )
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-wood-200 bg-white p-4">
-      <h2 className="mb-3 font-semibold">{title}</h2>
+      <h2 className="mb-3 flex items-center gap-2 font-semibold"><Icon className="size-4.5 text-wood-600" aria-hidden />{title}</h2>
       {children}
     </section>
   )
