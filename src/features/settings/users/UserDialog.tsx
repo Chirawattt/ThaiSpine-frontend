@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { readLogo } from '@/lib/channel'
 import { permissions, roleLabel, roles, userErrors, type UserField } from '@/lib/user'
-import { useStore } from '@/mock/store'
+import { useStore, type Secrets } from '@/mock/store'
 import type { Role, User } from '@/types'
 import { PasswordDialog, PinDialog } from './SecretDialogs'
 
@@ -20,6 +20,8 @@ export function UserDialog({ user, onClose }: { user?: User; onClose: () => void
   const [secretOpen, setSecretOpen] = useState<'password' | 'pin' | null>(null)
   const [tried, setTried] = useState(false)
   const [error, setError] = useState('')
+  const [secrets, setSecrets] = useState<Secrets>({})
+  const [busy, setBusy] = useState(false)
   const [photoError, setPhotoError] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<User>) => setU((x) => ({ ...x, ...patch }))
@@ -33,11 +35,13 @@ export function UserDialog({ user, onClose }: { user?: User; onClose: () => void
     setPhotoError('')
     set({ photo: r.url })
   }
-  const save = () => {
+  const save = async () => {
     setTried(true)
     setError('')
     if (Object.keys(userErrors(u, users)).length) return
-    const err = saveUser(u)
+    setBusy(true)
+    const err = await saveUser(u, secrets)
+    setBusy(false)
     if (err) return setError(err)
     toast.success(user ? 'บันทึกผู้ใช้แล้ว' : 'สร้างผู้ใช้แล้ว')
     onClose()
@@ -63,7 +67,7 @@ export function UserDialog({ user, onClose }: { user?: User; onClose: () => void
 
   return (
     <Modal title={user ? `แก้ไข ${user.firstName}` : 'สร้างผู้มีสิทธิ์'} onClose={onClose}>
-      <form className="space-y-4 px-5 py-4" onSubmit={(e) => { e.preventDefault(); save() }}>
+      <form className="space-y-4 px-5 py-4" onSubmit={(e) => { e.preventDefault(); if (!busy) void save() }}>
         <div className="flex items-center gap-4">
           <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-wood-50 text-xs text-ink/60">
             {u.photo ? <img src={u.photo} alt="" className="size-full object-cover" /> : 'ไม่มีรูป'}
@@ -114,12 +118,12 @@ export function UserDialog({ user, onClose }: { user?: User; onClose: () => void
         {error && <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
         <div className="flex justify-end gap-3">
           <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
-          <Button type="submit">บันทึก</Button>
+          <Button type="submit" disabled={busy}>บันทึก</Button>
         </div>
       </form>
       {/* อยู่นอก <form> — submit ของ modal ซ้อนจะได้ไม่ลามไปบันทึกผู้ใช้ */}
-      {secretOpen === 'password' && <PasswordDialog onClose={() => setSecretOpen(null)} onDone={() => { set({ passwordSet: true }); setSecretOpen(null) }} />}
-      {secretOpen === 'pin' && <PinDialog onClose={() => setSecretOpen(null)} onDone={() => { set({ pinSet: true }); setSecretOpen(null) }} />}
+      {secretOpen === 'password' && <PasswordDialog onClose={() => setSecretOpen(null)} onDone={(password) => { setSecrets((s) => ({ ...s, password })); set({ passwordSet: true }); setSecretOpen(null) }} />}
+      {secretOpen === 'pin' && <PinDialog onClose={() => setSecretOpen(null)} onDone={(pin) => { setSecrets((s) => ({ ...s, pin })); set({ pinSet: true }); setSecretOpen(null) }} />}
     </Modal>
   )
 }

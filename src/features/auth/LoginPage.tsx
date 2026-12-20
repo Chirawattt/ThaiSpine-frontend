@@ -12,21 +12,24 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
   const [show, setShow] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   // ล็อกอินอยู่แล้ว หรือเพิ่งล็อกอินสำเร็จ
   if (currentUserId) return <Navigate to="/" replace />
 
-  const invalid = failed ? { 'aria-invalid': true, 'aria-describedby': 'login-error' } : {}
+  const invalid = error ? { 'aria-invalid': true, 'aria-describedby': 'login-error' } : {}
   const Toggle = show ? EyeOff : Eye
 
   return (
     <main className="grid min-h-dvh place-items-center bg-paper px-6 py-10">
       <form
         className="w-full max-w-sm space-y-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          setFailed(!login(identifier, password, remember))
+          setBusy(true)
+          setError((await login(identifier, password, remember)) ?? '')
+          setBusy(false)
         }}
       >
         <h1 className="sr-only">เข้าสู่ระบบ</h1>
@@ -35,14 +38,14 @@ export function LoginPage() {
         <Field>
           <FieldLabel htmlFor="login-id">เบอร์โทร / อีเมล / User ID</FieldLabel>
           <IconInput icon={UserRound}>
-            <Input id="login-id" className="h-11 pl-10" autoComplete="username" autoCapitalize="none" autoFocus required value={identifier} onChange={(e) => { setIdentifier(e.target.value); setFailed(false) }} {...invalid} />
+            <Input id="login-id" className="h-11 pl-10" autoComplete="username" autoCapitalize="none" autoFocus required value={identifier} onChange={(e) => { setIdentifier(e.target.value); setError('') }} {...invalid} />
           </IconInput>
         </Field>
 
         <Field>
           <FieldLabel htmlFor="login-password">รหัสผ่าน</FieldLabel>
           <IconInput icon={Lock}>
-            <Input id="login-password" type={show ? 'text' : 'password'} className="h-11 px-10" autoComplete="current-password" required value={password} onChange={(e) => { setPassword(e.target.value); setFailed(false) }} {...invalid} />
+            <Input id="login-password" type={show ? 'text' : 'password'} className="h-11 px-10" autoComplete="current-password" required value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} {...invalid} />
             <button
               type="button"
               className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-ink/55 hover:text-ink"
@@ -60,13 +63,11 @@ export function LoginPage() {
           จดจำฉัน
         </label>
 
-        {failed && <p id="login-error" role="alert" className="text-sm text-danger">ไม่พบผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง</p>}
+        {error && <p id="login-error" role="alert" className="text-sm text-danger">{error}</p>}
 
-        <Button type="submit" size="lg" className="w-full">
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>
           <LogIn /> เข้าสู่ระบบ
         </Button>
-
-        {import.meta.env.DEV && <p className="text-center text-sm text-ink/60">ต้นแบบ: User ID <b>nam</b> หรือ <b>owner</b> · รหัสผ่านใส่อะไรก็ได้</p>}
       </form>
     </main>
   )

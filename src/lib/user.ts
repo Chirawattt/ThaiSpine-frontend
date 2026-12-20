@@ -24,6 +24,8 @@ export function userErrors(u: User, all: User[]): Partial<Record<UserField, stri
 
   if (!u.userId.trim()) e.userId = 'กรอก User ID'
   else if (/\s/.test(u.userId.trim())) e.userId = 'User ID ห้ามมีช่องว่าง'
+  // กันชนกับเบอร์/อีเมลของคนอื่นตอนล็อกอิน (server ตรวจเหมือนกัน)
+  else if (/^[\d-]+$/.test(u.userId.trim()) || u.userId.includes('@')) e.userId = 'User ID ห้ามเป็นตัวเลขล้วนหรือมี @'
   else if (others.some((x) => same(x.userId, u.userId))) e.userId = 'User ID นี้มีคนใช้แล้ว'
   if (!u.firstName.trim()) e.firstName = 'กรอกชื่อจริง'
   if (!u.lastName.trim()) e.lastName = 'กรอกนามสกุล'
@@ -51,13 +53,6 @@ export function secretError(kind: 'password' | 'pin', value: string, confirm: st
   if (kind === 'pin' && !new RegExp(`^\\d{${PIN_LENGTH}}$`).test(value)) return `PIN ต้องเป็นตัวเลข ${PIN_LENGTH} หลัก`
   if (kind === 'password' && value.length < 8) return 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัว'
   return value === confirm ? '' : 'กรอกสองครั้งไม่ตรงกัน'
-}
-
-/** หาผู้ใช้จากช่องล็อกอิน (User ID / อีเมล / เบอร์โทร) — เฉพาะคนที่ใช้งานอยู่และตั้งรหัสผ่านแล้ว */
-export function findLoginUser(identifier: string, all: User[]): User | undefined {
-  const q = identifier.trim().toLowerCase()
-  if (!q) return
-  return all.find((u) => u.active && u.passwordSet && (u.userId.toLowerCase() === q || u.email.toLowerCase() === q || samePhone(u.phone, q)))
 }
 
 export function matchesUser(u: User, query: string): boolean {

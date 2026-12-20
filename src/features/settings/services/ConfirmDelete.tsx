@@ -4,7 +4,7 @@ import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
 
 /** กล่องยืนยันลบ — onConfirm คืนข้อความเหตุผลถ้าลบไม่ได้ */
-export function ConfirmDelete({ title, onConfirm, onClose }: { title: string; onConfirm: () => string | null | void; onClose: () => void }) {
+export function ConfirmDelete({ title, onConfirm, onClose }: { title: string; onConfirm: () => string | null | void | Promise<string | null>; onClose: () => void }) {
   const [error, setError] = useState('')
   return (
     <Modal title={title} onClose={onClose}>
@@ -15,8 +15,8 @@ export function ConfirmDelete({ title, onConfirm, onClose }: { title: string; on
           {!error && (
             <Button
               variant="destructive"
-              onClick={() => {
-                const err = onConfirm()
+              onClick={async () => {
+                const err = await onConfirm()
                 if (err) return setError(err)
                 toast.success('ลบแล้ว')
                 onClose()

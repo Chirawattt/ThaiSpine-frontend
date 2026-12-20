@@ -6,8 +6,8 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PIN_LENGTH, secretError } from '@/lib/user'
 
-// ค่าที่กรอกอยู่แค่ใน modal — ปิดแล้วทิ้ง ส่งกลับแค่ว่า "ตั้งแล้ว"
-interface Props { onDone: () => void; onClose: () => void }
+// ค่าที่กรอกส่งกลับให้ฟอร์มผู้ใช้ เก็บไว้จนกดบันทึกเท่านั้น
+interface Props { onDone: (value: string) => void; onClose: () => void }
 
 export function PasswordDialog({ onDone, onClose }: Props) {
   const [value, setValue] = useState('')
@@ -32,7 +32,7 @@ export function PasswordDialog({ onDone, onClose }: Props) {
 
   return (
     <Modal title="ตั้งรหัสผ่านใหม่" onClose={onClose}>
-      <form className="space-y-4 px-5 py-4" onSubmit={(e) => { e.preventDefault(); if (ok) onDone() }}>
+      <form className="space-y-4 px-5 py-4" onSubmit={(e) => { e.preventDefault(); if (ok) onDone(value) }}>
         {input('pw-new', 'รหัสผ่านใหม่', value, setValue)}
         {input('pw-confirm', 'ยืนยันรหัส', confirm, setConfirm, mismatch)}
         <div>
@@ -63,7 +63,7 @@ export function PinDialog({ onDone, onClose }: Props) {
     setPin('')
     if (!first) return setFirst(next)
     const err = secretError('pin', first, next)
-    if (!err) return onDone()
+    if (!err) return onDone(next)
     setFirst('')
     setError(err)
   }

@@ -23,8 +23,8 @@ export function UsersPage() {
   const [dlg, setDlg] = useState<{ user?: User } | null>(null)
   const [del, setDel] = useState<User | null>(null)
 
-  const toggle = (u: User) => {
-    const err = saveUser({ ...u, active: !u.active })
+  const toggle = async (u: User) => {
+    const err = await saveUser({ ...u, active: !u.active })
     if (err) toast.error(err)
     else toast.success(u.active ? `พักงาน ${u.firstName} แล้ว` : `เปิดใช้งาน ${u.firstName} แล้ว`)
   }
@@ -43,7 +43,7 @@ export function UsersPage() {
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`เมนู ${u.firstName}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onSelect={() => setDlg({ user: u })}><Pencil /> แก้ไข</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => toggle(u)}><Power /> {u.active ? 'พักงาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void toggle(u)}><Power /> {u.active ? 'พักงาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setDel(u)}><Trash2 /> ลบ</DropdownMenuItem>
         </DropdownMenuContent>

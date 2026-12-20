@@ -535,7 +535,7 @@ export interface User {
   active: boolean
   /** data URL */
   photo?: string
-  // shortcut: จำแค่ว่าตั้งแล้ว ไม่เก็บค่ารหัส — การเก็บ (hash) และตรวจรหัสเป็นหน้าที่ backend
+  // server ไม่ส่งค่ารหัสกลับมา บอกแค่ว่าตั้งแล้ว
   passwordSet: boolean
   pinSet: boolean
 }

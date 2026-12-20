@@ -116,7 +116,7 @@ try {
   assert.ok(receiptErrors({ ...base, taxId: '123' }).taxId, 'เลขภาษีไม่ครบ 13 หลัก')
   assert.ok(receiptErrors({ ...base, kind: 'taxInvoice' }).taxId, 'ใบกำกับภาษีต้องมีเลขภาษี')
   assert.equal(receiptErrors({ ...base, kind: 'taxInvoice', taxId: '1234567890123' }).taxId, undefined)
-  const { userErrors, userGuard, secretError, matchesUser, findLoginUser, permissions } = await server.ssrLoadModule('/src/lib/user.ts')
+  const { userErrors, userGuard, secretError, matchesUser, permissions } = await server.ssrLoadModule('/src/lib/user.ts')
   assert.deepEqual(permissions.map((p) => p.roles.join()), ['owner,manager,staff', 'owner,manager', 'owner'], 'สิทธิ์ตามต้นแบบ')
   const user = (id, role, extra) => ({ id, userId: id, firstName: 'ก', lastName: 'ข', email: `${id}@example.com`, phone: `08000000${id.slice(1)}`, role, active: true, passwordSet: true, pinSet: true, ...extra })
   const boss = user('u01', 'owner'), desk = user('u02', 'manager')
@@ -129,15 +129,7 @@ try {
   assert.equal(userGuard(boss, null, [...team, user('u04', 'owner')], 'u02'), null, 'มีเจ้าของอีกคน = ลบได้')
   assert.ok(userGuard(boss, null, [...team, user('u04', 'owner', { active: false })], 'u02'), 'เจ้าของที่พักงานไม่นับ')
 
-  // ล็อกอิน: User ID / อีเมล / เบอร์โทร
-  const login = (q, all = team) => findLoginUser(q, all)?.id
-  assert.equal(login(' U02 '), 'u02', 'User ID ไม่สนตัวพิมพ์และช่องว่างหัวท้าย')
-  assert.equal(login('U01@Example.com'), 'u01', 'อีเมลไม่สนตัวพิมพ์')
-  assert.equal(login('080-000-0002'), 'u02', 'เบอร์โทรมีขีดได้')
-  assert.equal(login('nobody'), undefined, 'ไม่มีผู้ใช้นี้')
-  assert.equal(login(''), undefined, 'ช่องว่างไม่ตรงกับใคร')
-  assert.equal(login('u02', [{ ...desk, active: false }]), undefined, 'พักงานเข้าไม่ได้')
-  assert.equal(login('u02', [{ ...desk, passwordSet: false }]), undefined, 'ยังไม่ตั้งรหัสผ่านเข้าไม่ได้')
+  for (const userId of ['0812345678', 'a@b']) assert.ok(userErrors({ ...desk, userId }, team).userId, `User ID ${userId} ใช้ไม่ได้`)
   assert.ok(userGuard(desk, null, team, 'u02'), 'ลบตัวเองไม่ได้')
   assert.ok(userGuard(desk, { ...desk, active: false }, team, 'u02'), 'พักตัวเองไม่ได้')
   assert.ok(secretError('pin', '123', '123'), 'PIN ต้อง 4 หลัก')

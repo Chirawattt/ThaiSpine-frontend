@@ -67,6 +67,7 @@ export function Layout() {
     })
   const Toggle = open ? PanelLeftClose : PanelLeftOpen
 
+  if (currentUserId === null) return null
   if (!currentUserId) return <Navigate to="/login" replace />
 
   return (

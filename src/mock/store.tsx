@@ -1,5 +1,7 @@
 // state จำลองในหน่วยความจำ ให้ลองกดใช้งาน UI ได้ (รีเฟรชแล้วหาย) — shortcut: แทนด้วย TanStack Query + API เมื่อทำ backend
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { api, ApiError, errorText } from '../lib/api'
 import { busySpans, overlaps } from '../lib/booking'
 import { addDays, canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTotal, paidAmount, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
@@ -9,7 +11,7 @@ import { bedLive, kindName } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
 import { payBlock } from '../lib/payment'
-import { findLoginUser, userErrors, userGuard } from '../lib/user'
+import { userErrors, userGuard } from '../lib/user'
 import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
@@ -19,6 +21,7 @@ const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.
 type SaleResult = { orderId: string } | { error: string }
 
 type NewPayment = Omit<Payment, 'id' | 'at'>
+export type Secrets = { password?: string; pin?: string }
 /** discountId = โปรโมชั่น หรือแพ็กเกจ/โค้ดส่วนลด % (ครั้งเดียวต่อออเดอร์) · picks = ตัดรายการไหนจากแพ็กเกจ/โค้ด (ใช้พร้อมส่วนลดไม่ได้) */
 type WalletUse = { discountId?: string; picks?: RedeemPick[] }
 export type NewCustomer = Omit<Customer, 'id' | 'memberCode' | 'createdAt'>
@@ -96,14 +99,16 @@ interface Store {
   updateOrder: (id: string, patch: Partial<Order>) => void
   pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse, note?: string) => string | null
   setStaff: (s: Staff[]) => void
-  /** ผู้มีสิทธิ์เข้าใช้ระบบ (รวมที่พักงาน) */
+  /** ผู้มีสิทธิ์เข้าใช้ระบบ (รวมที่พักงาน) — จาก API */
   users: User[]
-  /** '' = ยังไม่ล็อกอิน */
-  currentUserId: string
-  login: (identifier: string, password: string, remember: boolean) => boolean
+  /** '' = ยังไม่ล็อกอิน · null = กำลังถาม server */
+  currentUserId: string | null
+  /** คืนข้อความเหตุผลถ้าเข้าไม่ได้ */
+  login: (identifier: string, password: string, remember: boolean) => Promise<string | null>
   logout: () => void
-  saveUser: (u: User) => string | null
-  deleteUser: (id: string) => string | null
+  /** secrets = รหัสที่ตั้งใหม่ (บังคับตอนสร้าง) */
+  saveUser: (u: User, secrets?: Secrets) => Promise<string | null>
+  deleteUser: (id: string) => Promise<string | null>
   /** ช่องทางการจอง (รวมที่ปิดใช้งาน) — walkin เป็นช่องทางประจำร้าน แก้/ลบไม่ได้ */
   channels: Channel[]
   saveChannel: (c: Channel) => string | null
@@ -159,8 +164,6 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null)
 
-const SESSION = 'thaispine.session'
-
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState(mock.orders)
   const [staff, setStaff] = useState(mock.staff)
@@ -168,11 +171,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [floors, setFloors] = useState(mock.floors)
   const [nationalities, setNationalities] = useState(mock.nationalities)
   const [channels, setChannels] = useState(mock.channels)
-  const [users, setUsers] = useState(mock.users)
-  const [currentUserId, setCurrentUserId] = useState(() => {
-    const saved = sessionStorage.getItem(SESSION) ?? localStorage.getItem(SESSION)
-    return mock.users.find((u) => u.id === saved && u.active)?.id ?? ''
-  })
+  const [users, setUsers] = useState<User[]>([])
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [payChannels, setPayChannels] = useState(mock.payChannels)
   const [occupations, setOccupations] = useState(mock.occupations)
   const [rooms, setRooms] = useState(mock.rooms)
@@ -269,6 +269,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     setCustomerPackages((all) => all.map(after))
     setVouchers((all) => all.map(after))
+  }
+
+  const loadUsers = async () => setUsers(await api<User[]>('GET', '/users'))
+  const signedIn = async (me: User) => {
+    await loadUsers()
+    setCurrentUserId(me.id)
+  }
+  useEffect(() => {
+    api<User>('GET', '/me').then(signedIn).catch(() => setCurrentUserId(''))
+    // ถามครั้งเดียวตอนเปิดแอป
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** เรียก API แก้ผู้ใช้แล้วโหลดรายชื่อใหม่ — คืนข้อความเหตุผลถ้าไม่สำเร็จ */
+  const changeUsers = async (call: () => Promise<unknown>) => {
+    try {
+      await call()
+      await loadUsers()
+      return null
+    } catch (e) {
+      // session หมดอายุ/ถูกตัด → กลับหน้าล็อกอิน
+      if (e instanceof ApiError && e.status === 401) setCurrentUserId('')
+      else await loadUsers().catch(() => {})
+      return errorText(e)
+    }
   }
 
   const store: Store = {
@@ -521,36 +546,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     staffFor: (date, serviceId, keepId) => store.staffOnDate(date).filter((s) => s.id === keepId || (s.active && canDo(s, serviceId))),
     users,
     currentUserId,
-    // shortcut: ไม่ได้เก็บรหัสผ่านไว้ รหัสอะไรก็ผ่าน — backend ต้องตรวจ hash และออก token เอง
-    login: (identifier, password, remember) => {
-      const u = password ? findLoginUser(identifier, users) : undefined
-      if (!u) return false
-      sessionStorage.removeItem(SESSION)
-      localStorage.removeItem(SESSION)
-      ;(remember ? localStorage : sessionStorage).setItem(SESSION, u.id)
-      setCurrentUserId(u.id)
-      return true
+    login: async (identifier, password, remember) => {
+      try {
+        await signedIn(await api<User>('POST', '/auth/login', { identifier, password, remember }))
+        return null
+      } catch (e) {
+        return errorText(e)
+      }
     },
+    // ออกไม่สำเร็จ = cookie ยังอยู่ จึงต้องบอก ไม่ใช่ทำเป็นว่าออกแล้ว
     logout: () => {
-      sessionStorage.removeItem(SESSION)
-      localStorage.removeItem(SESSION)
-      setCurrentUserId('')
+      api('POST', '/auth/logout').then(
+        () => {
+          setCurrentUserId('')
+          setUsers([])
+        },
+        (e) => toast.error(`ออกจากระบบไม่สำเร็จ: ${errorText(e)}`),
+      )
     },
-    saveUser: (u) => {
+    // ตรวจในหน้าจอก่อนเพื่อแจ้งเร็ว — server ตรวจซ้ำ
+    saveUser: async (u, secrets = {}) => {
       const old = users.find((x) => x.id === u.id)
-      const err = Object.values(userErrors(u, users))[0] ?? (old ? userGuard(old, u, users, currentUserId) : null)
+      const err = Object.values(userErrors(u, users))[0] ?? (old ? userGuard(old, u, users, currentUserId ?? '') : null)
       if (err) return err
-      const next: User = { ...u, userId: u.userId.trim(), firstName: u.firstName.trim(), lastName: u.lastName.trim(), email: u.email.trim(), phone: u.phone.replace(/[\s-]/g, '') }
-      setUsers((all) => (old ? all.map((x) => (x.id === u.id ? next : x)) : [...all, next]))
-      return null
+      return changeUsers(async () => {
+        if (!old) return api('POST', '/users', { ...u, ...secrets, id: undefined })
+        // ไม่แก้ข้อมูล = ไม่ต้อง PUT (คนที่ไม่ใช่เจ้าของจะได้เปลี่ยนรหัสตัวเองได้)
+        if (JSON.stringify(u) !== JSON.stringify(old)) await api('PUT', `/users/${u.id}`, u)
+        if (secrets.password) await api('PUT', `/users/${u.id}/password`, { password: secrets.password })
+        if (secrets.pin) await api('PUT', `/users/${u.id}/pin`, { pin: secrets.pin })
+      })
     },
-    deleteUser: (id) => {
+    deleteUser: async (id) => {
       const old = users.find((x) => x.id === id)
       if (!old) return null
-      const err = userGuard(old, null, users, currentUserId)
-      if (err) return err
-      setUsers((all) => all.filter((x) => x.id !== id))
-      return null
+      return userGuard(old, null, users, currentUserId ?? '') ?? changeUsers(() => api('DELETE', `/users/${id}`))
     },
     channels,
     saveChannel: (c) => {
