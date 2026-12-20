@@ -17,11 +17,11 @@ export function FloorDialog({ floor, onClose }: { floor?: Floor; onClose: () => 
   const [error, setError] = useState('')
   const nameErr = !name.trim() ? 'กรอกชื่อชั้น' : ''
 
-  const save = () => {
+  const save = async () => {
     setTried(true)
     setError('')
     if (nameErr) return
-    const err = saveFloor({ id: floor?.id ?? `f${Date.now()}`, name, active })
+    const err = await saveFloor({ id: floor?.id ?? `f${Date.now()}`, name, active })
     if (err) return setError(err)
     toast.success(floor ? 'บันทึกชั้นแล้ว' : 'สร้างชั้นแล้ว')
     onClose()

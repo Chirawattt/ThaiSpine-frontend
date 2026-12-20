@@ -16,11 +16,6 @@ interface Draft {
 }
 
 const text = (satang: number) => String(satang / 100)
-const normalize = (d: Draft): Draft => ({
-  mode: d.mode,
-  base: Object.fromEntries(Object.entries(d.base).map(([k, t]) => [k, text(toSatang(t))])),
-  rates: Object.fromEntries(Object.entries(d.rates).filter(([, t]) => t.trim()).map(([k, t]) => [k, text(toSatang(t))])),
-})
 const hints: Record<CommissionMode, string> = {
   all: 'ทุกคนได้ค่ามือเท่ากันตามบริการ — เป็นค่าเดียวกับช่อง “ค่ามือ” ในหน้าตั้งค่า › บริการ',
   type: 'ตั้งค่ามือแยกตามประเภทหมอนวด ช่องว่าง = ใช้ค่าตั้งต้นของบริการ',
@@ -70,8 +65,6 @@ export function CommissionTab({ lead }: { lead: ReactNode }) {
       onSave={() => {
         if (invalid) return setTried(true)
         d.save()
-        // เขียนฉบับร่างให้เป็นรูปเดียวกับที่เก็บ (ตัดช่องว่าง/ปรับเลข) ไม่งั้นแถบยังค้างว่า "มีการแก้ไข"
-        d.setDraft(normalize(d.draft))
       }}
       onReset={() => { d.reset(); setTried(false) }}
       lead={

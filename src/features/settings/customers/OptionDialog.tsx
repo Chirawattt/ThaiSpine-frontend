@@ -17,8 +17,8 @@ export function OptionDialog({ kind, option, onClose }: { kind: OptionKind; opti
   const [active, setActive] = useState(option?.active ?? true)
   const [error, setError] = useState('')
 
-  const save = () => {
-    const err = saveCustomerOption(kind, { id: option?.id ?? `${kind.slice(0, 2)}${Date.now()}`, name, active })
+  const save = async () => {
+    const err = await saveCustomerOption(kind, { id: option?.id ?? `${kind.slice(0, 2)}${Date.now()}`, name, active })
     if (err) return setError(err)
     toast.success(option ? `บันทึก${label}แล้ว` : `สร้าง${label}แล้ว`)
     onClose()

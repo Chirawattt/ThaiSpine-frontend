@@ -27,6 +27,7 @@ import { CustomerDetailPage } from './features/customers/CustomerDetailPage'
 import { CustomersPage } from './features/customers/CustomersPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import './index.css'
+import { salesEnabled } from './lib/features'
 import { StoreProvider } from './mock/store'
 
 const router = createBrowserRouter([
@@ -37,8 +38,12 @@ const router = createBrowserRouter([
       { path: '/', element: <BoardPage /> },
       { path: '/booking', element: <BookingPage /> },
       { path: '/payment/:id', element: <PaymentPage /> },
-      { path: '/sale', element: <SalePage /> },
-      { path: '/sale/package', element: <PackageSalePage /> },
+      ...(salesEnabled
+        ? [
+            { path: '/sale', element: <SalePage /> },
+            { path: '/sale/package', element: <PackageSalePage /> },
+          ]
+        : []),
       { path: '/attendance', element: <AttendancePage /> },
       { path: '/history', element: <HistoryPage /> },
       { path: '/customers', element: <CustomersPage /> },
@@ -53,8 +58,12 @@ const router = createBrowserRouter([
           { path: 'general', element: <GeneralPage /> },
           { path: 'store', element: <StorePage /> },
           { path: 'services', element: <CatalogPage /> },
-          { path: 'promotions', element: <PromotionsPage /> },
-          { path: 'packages', element: <PackagesPage /> },
+          ...(salesEnabled
+            ? [
+                { path: 'promotions', element: <PromotionsPage /> },
+                { path: 'packages', element: <PackagesPage /> },
+              ]
+            : []),
           { path: 'staff', element: <StaffPage /> },
           { path: 'rooms', element: <RoomsPage /> },
           { path: 'customers', element: <CustomerSettingsPage /> },

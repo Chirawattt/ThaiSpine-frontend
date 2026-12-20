@@ -48,7 +48,7 @@ export function AddonsTab({ lead }: { lead: ReactNode }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
                   <DropdownMenuItem onSelect={() => setDlg({ addon: a })}><Pencil /> แก้ไข</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => { saveAddon({ ...a, active: !a.active }); toast.success(a.active ? `ปิดใช้งาน ${a.name} แล้ว` : `เปิดใช้งาน ${a.name} แล้ว`) }}><Power /> {a.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={async () => { const err = await saveAddon({ ...a, active: !a.active }); if (err) toast.error(err); else toast.success(a.active ? `ปิดใช้งาน ${a.name} แล้ว` : `เปิดใช้งาน ${a.name} แล้ว`) }}><Power /> {a.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onSelect={() => setDel(a)}><Trash2 /> ลบ</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -96,16 +96,17 @@ function AddonDialog({ addon, onClose }: { addon?: Addon; onClose: () => void })
   }
   const invalid = !!(e.name || e.groups || e.opts.some(Boolean))
   const show = (m: string) => tried && m
-  const save = () => {
+  const save = async () => {
     setTried(true)
     if (invalid) return
-    saveAddon({
+    const err = await saveAddon({
       id: addon?.id ?? `ad${Date.now()}`,
       name: name.trim(),
       groupIds: groups,
       active,
       options: opts.map((o) => ({ id: o.id, name: o.name.trim(), price: toSatang(o.price), commission: toSatang(o.commission) })),
     })
+    if (err) return void toast.error(err)
     toast.success(addon ? 'บันทึกบริการเสริมแล้ว' : 'สร้างบริการเสริมแล้ว')
     onClose()
   }

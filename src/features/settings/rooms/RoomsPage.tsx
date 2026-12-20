@@ -19,11 +19,14 @@ export function RoomsPage() {
   const { floors, rooms, beds, saveFloor, saveRoom, saveBed, deleteFloor, deleteRoom, deleteBed } = useStore()
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [dlg, setDlg] = useState<{ floor?: Floor; newFloor?: boolean; room?: Room; newRoomIn?: string; newRoom?: boolean; bed?: Bed; newBedIn?: string; newBed?: boolean } | null>(null)
-  const [del, setDel] = useState<{ title: string; run: () => string | null } | null>(null)
+  const [del, setDel] = useState<{ title: string; run: () => Promise<string | null> } | null>(null)
   const isOpen = (id: string) => open[id] ?? true
   const flip = (id: string) => setOpen((o) => ({ ...o, [id]: !isOpen(id) }))
 
-  const toggle = (label: string, active: boolean, err: string | null) => (err ? toast.error(err) : toast.success(active ? `เปิดใช้งาน ${label} แล้ว` : `ปิดใช้งาน ${label} แล้ว`))
+  const toggle = async (label: string, active: boolean, saving: Promise<string | null>) => {
+    const err = await saving
+    return err ? toast.error(err) : toast.success(active ? `เปิดใช้งาน ${label} แล้ว` : `ปิดใช้งาน ${label} แล้ว`)
+  }
 
   const menu = (label: string, items: ReactNode) => (
     <DropdownMenu>

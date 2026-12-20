@@ -57,7 +57,7 @@ export function BookingPage() {
     const bedId = beds.find((b) => b.id === params.get('bed'))?.id ?? null
     return [newGuest(newItem({ staffId, bedId, isRequest: !!staffId }), { customerId: c?.id, phone: c?.phone ?? '' })]
   })
-  const [channelId, setChannelId] = useState('walkin')
+  const [channelId, setChannelId] = useState(() => channels.find((c) => c.kind === 'walkin')?.id ?? '')
   const [agencyRef, setAgencyRef] = useState('')
   const [note, setNote] = useState('')
   const [focus, setFocus] = useState<{ key: string; step: Step }>(() => ({ key: guests[0].items[0].key, step: 'service' }))

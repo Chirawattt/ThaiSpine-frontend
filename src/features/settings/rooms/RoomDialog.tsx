@@ -23,11 +23,11 @@ export function RoomDialog({ room, floorId, onClose }: { room?: Room; floorId?: 
   const [error, setError] = useState('')
   const e = { name: !name.trim() ? 'กรอกชื่อห้อง' : '', code: !code.trim() ? 'กรอกรหัสย่อห้อง' : '' }
 
-  const save = () => {
+  const save = async () => {
     setTried(true)
     setError('')
     if (e.name || e.code) return
-    const err = saveRoom({ id: room?.id ?? `r${Date.now()}`, floorId: floor, name, code, color, private: priv, active })
+    const err = await saveRoom({ id: room?.id ?? `r${Date.now()}`, floorId: floor, name, code, color, private: priv, active })
     if (err) return setError(err)
     toast.success(room ? 'บันทึกห้องแล้ว' : 'สร้างห้องแล้ว')
     onClose()

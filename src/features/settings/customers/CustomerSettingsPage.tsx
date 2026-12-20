@@ -30,7 +30,7 @@ export function CustomerSettingsPage() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onSelect={() => setDlg({ option: o })}><Pencil /> แก้ไข</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { saveCustomerOption(kind, { ...o, active: !o.active }); toast.success(o.active ? `ปิดใช้งาน ${o.name} แล้ว` : `เปิดใช้งาน ${o.name} แล้ว`) }}><Power /> {o.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={async () => { const err = await saveCustomerOption(kind, { ...o, active: !o.active }); if (err) toast.error(err); else toast.success(o.active ? `ปิดใช้งาน ${o.name} แล้ว` : `เปิดใช้งาน ${o.name} แล้ว`) }}><Power /> {o.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setDel(o)}><Trash2 /> ลบ</DropdownMenuItem>
         </DropdownMenuContent>

@@ -23,11 +23,11 @@ export function ChannelDialog({ channel, kind: initialKind, onClose }: { channel
   const comNum = commission.trim() === '' ? undefined : Number(commission)
   const comErr = kind === 'agency' && comNum != null && (!Number.isFinite(comNum) || comNum < 0 || comNum > 100) ? 'ค่าคอมมิชชันต้องอยู่ระหว่าง 0–100' : ''
 
-  const save = () => {
+  const save = async () => {
     setTried(true)
     setError('')
     if (nameErr || comErr) return
-    const err = saveChannel({ id: channel?.id ?? `ch${Date.now()}`, kind, name, active, commission: comNum, payDay })
+    const err = await saveChannel({ id: channel?.id ?? `ch${Date.now()}`, kind, name, active, commission: comNum, payDay })
     if (err) return setError(err)
     toast.success(channel ? 'บันทึกช่องทางการจองแล้ว' : 'สร้างช่องทางการจองแล้ว')
     onClose()

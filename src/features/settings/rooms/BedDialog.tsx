@@ -23,11 +23,11 @@ export function BedDialog({ bed, roomId, onClose }: { bed?: Bed; roomId?: string
   const [error, setError] = useState('')
   const e = { room: room ? '' : 'เลือกห้อง (สร้างห้องก่อน)', name: !name.trim() ? 'กรอกชื่อเตียง' : '', code: !code.trim() ? 'กรอกรหัสย่อเตียง' : '' }
 
-  const save = () => {
+  const save = async () => {
     setTried(true)
     setError('')
     if (e.room || e.name || e.code) return
-    const err = saveBed({ id: bed?.id ?? `b${Date.now()}`, roomId: room, name, code, kind, active })
+    const err = await saveBed({ id: bed?.id ?? `b${Date.now()}`, roomId: room, name, code, kind, active })
     if (err) return setError(err)
     toast.success(bed ? 'บันทึกเตียงแล้ว' : 'สร้างเตียงแล้ว')
     onClose()

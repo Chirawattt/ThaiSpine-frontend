@@ -31,13 +31,18 @@ export function ServicesPage({ lead }: { lead: ReactNode }) {
   const match = (s: Service) => !needle || `${s.name} ${s.short} ${s.nameEn}`.toLowerCase().includes(needle)
   const searching = !!needle
 
-  const toggleActive = (s: Service) => {
-    saveService({ ...s, active: !s.active })
+  const report = async (saving: Promise<string | null>) => {
+    const err = await saving
+    if (err) toast.error(err)
+  }
+  const toggleActive = async (s: Service) => {
+    const err = await saveService({ ...s, active: !s.active })
+    if (err) return toast.error(err)
     toast.success(s.active ? `ปิดใช้งาน ${s.name} แล้ว` : `เปิดใช้งาน ${s.name} แล้ว`)
   }
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!del) return
-    const err = del.kind === 'service' ? deleteService(del.item.id) : deleteGroup(del.item.id)
+    const err = await (del.kind === 'service' ? deleteService(del.item.id) : deleteGroup(del.item.id))
     if (err) return setDel({ ...del, error: err })
     toast.success(del.kind === 'service' ? 'ลบบริการแล้ว' : 'ลบกลุ่มแล้ว')
     setDel(null)
@@ -92,8 +97,8 @@ export function ServicesPage({ lead }: { lead: ReactNode }) {
                   <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem onSelect={() => setSheet({ groupId: g.id })}><Plus /> เพิ่มบริการในกลุ่ม</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setGroupDlg({ group: g })}><Pencil /> แก้ไขกลุ่ม</DropdownMenuItem>
-                    <DropdownMenuItem disabled={searching || gi === 0} onSelect={() => moveGroup(g.id, -1)}><ArrowUp /> เลื่อนขึ้น</DropdownMenuItem>
-                    <DropdownMenuItem disabled={searching || gi === serviceGroups.length - 1} onSelect={() => moveGroup(g.id, 1)}><ArrowDown /> เลื่อนลง</DropdownMenuItem>
+                    <DropdownMenuItem disabled={searching || gi === 0} onSelect={() => report(moveGroup(g.id, -1))}><ArrowUp /> เลื่อนขึ้น</DropdownMenuItem>
+                    <DropdownMenuItem disabled={searching || gi === serviceGroups.length - 1} onSelect={() => report(moveGroup(g.id, 1))}><ArrowDown /> เลื่อนลง</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onSelect={() => setDel({ kind: 'group', item: g })}><Trash2 /> ลบกลุ่ม</DropdownMenuItem>
                   </DropdownMenuContent>
@@ -137,8 +142,8 @@ export function ServicesPage({ lead }: { lead: ReactNode }) {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-48">
                               <DropdownMenuItem onSelect={() => setSheet({ service: s })}><Pencil /> แก้ไข</DropdownMenuItem>
-                              <DropdownMenuItem disabled={searching || si === 0} onSelect={() => moveService(s.id, -1)}><ArrowUp /> เลื่อนขึ้น</DropdownMenuItem>
-                              <DropdownMenuItem disabled={searching || si === list.length - 1} onSelect={() => moveService(s.id, 1)}><ArrowDown /> เลื่อนลง</DropdownMenuItem>
+                              <DropdownMenuItem disabled={searching || si === 0} onSelect={() => report(moveService(s.id, -1))}><ArrowUp /> เลื่อนขึ้น</DropdownMenuItem>
+                              <DropdownMenuItem disabled={searching || si === list.length - 1} onSelect={() => report(moveService(s.id, 1))}><ArrowDown /> เลื่อนลง</DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => toggleActive(s)}><Power /> {s.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem variant="destructive" onSelect={() => setDel({ kind: 'service', item: s })}><Trash2 /> ลบ</DropdownMenuItem>
@@ -181,7 +186,7 @@ export function ServicesPage({ lead }: { lead: ReactNode }) {
   )
 }
 
-function GroupDialog({ group, onClose, save }: { group?: ServiceGroup; onClose: () => void; save: (g: ServiceGroup) => string | null }) {
+function GroupDialog({ group, onClose, save }: { group?: ServiceGroup; onClose: () => void; save: (g: ServiceGroup) => Promise<string | null> }) {
   const [name, setName] = useState(group?.name ?? '')
   const [active, setActive] = useState(group?.active ?? true)
   const [error, setError] = useState('')
@@ -189,9 +194,9 @@ function GroupDialog({ group, onClose, save }: { group?: ServiceGroup; onClose: 
     <Modal title={group ? 'แก้ไขกลุ่มบริการ' : 'สร้างกลุ่มบริการ'} onClose={onClose}>
       <form
         className="space-y-4 px-5 py-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          const err = save({ id: group?.id ?? `sg${Date.now()}`, name: name.trim(), active })
+          const err = await save({ id: group?.id ?? `sg${Date.now()}`, name: name.trim(), active })
           if (err) return setError(err)
           toast.success(group ? 'บันทึกกลุ่มแล้ว' : 'สร้างกลุ่มแล้ว')
           onClose()

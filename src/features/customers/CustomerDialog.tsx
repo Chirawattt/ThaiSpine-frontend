@@ -49,7 +49,7 @@ export function CustomerDialog({ customer, prefill, onClose, onSaved }: { custom
   const set = (patch: Partial<Form>) => setF((x) => ({ ...x, ...patch }))
   const text = (k: keyof Form) => ({ value: (f[k] as string | undefined) ?? '', onChange: (e: { target: { value: string } }) => set({ [k]: e.target.value }) })
 
-  const save = () => {
+  const save = async () => {
     const e: Errors = {}
     if (!f.nickname.trim()) e.nickname = 'กรอกชื่อเล่น'
     if (settings.requireGender && !f.gender) e.gender = 'เลือกเพศ (ร้านตั้งให้ต้องระบุ)'
@@ -64,11 +64,11 @@ export function CustomerDialog({ customer, prefill, onClose, onSaved }: { custom
     const { note, ...data } = clean
     const payload = { ...data, nickname: data.nickname! }
     if (customer) {
-      const err = updateCustomer(customer.id, payload)
+      const err = await updateCustomer(customer.id, payload)
       if (err) return setErrors({ phone: err })
       onSaved?.(customer.id)
     } else {
-      const res = addCustomer({ ...payload, notes: note ? [{ text: note, at: todayISO() }] : [] })
+      const res = await addCustomer({ ...payload, notes: note ? [{ text: note, at: todayISO() }] : [] })
       if ('error' in res) return setErrors({ phone: res.error })
       onSaved?.(res.id)
     }

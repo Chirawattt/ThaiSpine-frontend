@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { drawerCash } from '@/lib/cashier'
+import { salesEnabled } from '@/lib/features'
 import { baht } from '@/lib/format'
 import { roleLabel } from '@/lib/user'
 import { OpenShiftModal } from '../features/cashier/OpenShiftModal'
@@ -35,8 +36,12 @@ const menu: MenuItem[] = [
       { to: '/settings/general', label: 'ทั่วไป', icon: SlidersHorizontal },
       { to: '/settings/store', label: 'ข้อมูลร้าน', icon: Store },
       { to: '/settings/services', label: 'บริการ', icon: HandHeart },
-      { to: '/settings/promotions', label: 'โปรโมชั่น', icon: TicketPercent },
-      { to: '/settings/packages', label: 'แพ็กเกจ / วอเชอร์', icon: WalletCards },
+      ...(salesEnabled
+        ? [
+            { to: '/settings/promotions', label: 'โปรโมชั่น', icon: TicketPercent },
+            { to: '/settings/packages', label: 'แพ็กเกจ / วอเชอร์', icon: WalletCards },
+          ]
+        : []),
       { to: '/settings/staff', label: 'หมอนวด', icon: UserRound },
       { to: '/settings/rooms', label: 'ห้องนวด', icon: BedDouble },
       { to: '/settings/customers', label: 'ลูกค้า', icon: ContactRound },

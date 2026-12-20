@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { todayISO } from '@/lib/format'
 import { buildReceipt, receiptErrors } from '@/lib/receipt'
 import { useStore } from '@/mock/store'
-import type { Customer, CustomerPackage, Order, ReceiptSettings } from '@/types'
+import type { Customer, CustomerPackage, Order, Service, ReceiptSettings } from '@/types'
 import { Choice, Section, SettingsShell, Tabs } from '../SettingsShell'
 import { useDraft } from '../useDraft'
 import { Receipt } from './Receipt'
@@ -50,7 +50,9 @@ export function ReceiptPage() {
   // ตัวอย่างสร้างจากโค้ดเดียวกับใบเสร็จจริง ใช้ออเดอร์สมมติ 2 ลูกค้า + ส่วนลด + แพ็กเกจคงเหลือ
   const model = useMemo(() => {
     const today = todayISO()
-    const sv = services.filter((x) => x.active)
+    // ร้านยังไม่มีบริการ = ใช้บริการสมมติ ตัวอย่างใบเสร็จยังต้องแสดงได้
+    const list: Service[] = services.some((x) => x.active) ? services : [{ id: 'sample', groupId: '', name: 'นวดตัวอย่าง', short: 'นวด', nameEn: 'Sample massage', bedKinds: ['bed'], active: true, variants: [{ duration: 60, price: 40000, cost: 0, commission: 0 }] }]
+    const sv = list.filter((x) => x.active)
     const item = (n: number) => { const s = sv[n % sv.length]; const v = s.variants[0]; return { id: `i${n}`, serviceId: s.id, duration: v.duration, price: v.price, start: 600, staffId: null, bedId: null, isRequest: false } }
     const people: Customer[] = [
       { id: 'c1', memberCode: '', nickname: 'คุณตัวอย่าง', firstName: 'สมหญิง', lastName: 'ตัวอย่าง', gender: 'female', notes: [], createdAt: today },
@@ -66,7 +68,7 @@ export function ReceiptPage() {
       discount: { name: '10%', amount: discount },
       payments: [{ id: 'y1', method: 'cash', amount: gross - discount - 5000, at: 11 * 60 }, { id: 'y2', method: 'transfer', amount: 5000, at: 11 * 60 }],
     }
-    return buildReceipt(order, { services, customers: people, packages: [pkg], vouchers: [], settings: r })
+    return buildReceipt(order, { services: list, customers: people, packages: [pkg], vouchers: [], settings: r })
   }, [services, r])
 
   const pickLogo = (f?: File) => {

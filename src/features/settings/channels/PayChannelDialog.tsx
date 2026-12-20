@@ -37,9 +37,9 @@ export function PayChannelDialog({ channel, method: initial, onClose }: { channe
     setLogoError('')
     setLogo(r.url)
   }
-  const save = () => {
+  const save = async () => {
     setError('')
-    const err = savePayChannel({ id: channel?.id ?? `pc${Date.now()}`, method, name, active, logo: transfer ? undefined : logo || undefined, bank, accountName, accountNo, promptPay })
+    const err = await savePayChannel({ id: channel?.id ?? `pc${Date.now()}`, method, name, active, logo: transfer ? undefined : logo || undefined, bank, accountName, accountNo, promptPay })
     if (err) return setError(err)
     toast.success(channel ? 'บันทึกช่องทางรับเงินแล้ว' : 'สร้างช่องทางรับเงินแล้ว')
     onClose()

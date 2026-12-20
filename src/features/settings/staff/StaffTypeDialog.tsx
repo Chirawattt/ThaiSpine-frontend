@@ -23,10 +23,10 @@ export function StaffTypeDialog({ type, onClose }: { type?: StaffType; onClose: 
     guarantee: money(guarantee),
   }
   const show = (m: string) => (tried ? m : '')
-  const save = () => {
+  const save = async () => {
     setTried(true)
     if (Object.values(e).some(Boolean)) return
-    const err = saveStaffType({ id: type?.id ?? `st${Date.now()}`, name: name.trim(), requestFee: toSatang(fee), guarantee: toSatang(guarantee) })
+    const err = await saveStaffType({ id: type?.id ?? `st${Date.now()}`, name: name.trim(), requestFee: toSatang(fee), guarantee: toSatang(guarantee) })
     if (err) return void toast.error(err)
     toast.success(type ? 'บันทึกประเภทแล้ว' : 'สร้างประเภทแล้ว')
     onClose()

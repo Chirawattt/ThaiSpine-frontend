@@ -43,11 +43,11 @@ export function StaffDialog({ staff, typeId, onClose }: { staff?: Staff; typeId?
   }
   const show = (m: string) => (tried ? m : '')
 
-  const save = () => {
+  const save = async () => {
     setTried(true)
     setError('')
     if (Object.values(e).some(Boolean)) return
-    const err = saveStaff({
+    const err = await saveStaff({
       id: staff?.id ?? `s${Date.now()}`,
       nickname: nickname.trim(),
       typeId: type,

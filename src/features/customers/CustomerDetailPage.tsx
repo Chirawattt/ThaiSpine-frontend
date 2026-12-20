@@ -1,9 +1,11 @@
 import { ArrowLeft, Calculator, CalendarCheck, CalendarPlus, Clock, HandHeart, HeartPulse, Pencil, Plus, ReceiptText, Tag, Ticket, User, Wallet, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { ColumnMenu, DataTable } from '@/components/DataTable'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { Button } from '@/components/ui/button'
+import { salesEnabled } from '@/lib/features'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { customerStats, fullName, genderLabel } from '@/lib/customer'
@@ -57,10 +59,12 @@ export function CustomerDetailPage() {
       </ToggleGroupItem>
     </ToggleGroup>
   )
-  const addNote = () => {
+  const addNote = async () => {
     if (!note.trim()) return
-    addCustomerNote(c.id, note.trim())
-    setNote('')
+    const err = await addCustomerNote(c.id, note.trim())
+    // ไม่สำเร็จ = เก็บข้อความไว้ให้กดใหม่
+    if (err) toast.error(err)
+    else setNote('')
   }
 
   return (
@@ -79,9 +83,11 @@ export function CustomerDetailPage() {
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil /> แก้ไขข้อมูล
             </Button>
-            <Button variant="outline" onClick={() => withShift(() => navigate(`/sale/package?customer=${c.id}`))}>
-              <Tag /> ขายแพ็กเกจ
-            </Button>
+            {salesEnabled && (
+              <Button variant="outline" onClick={() => withShift(() => navigate(`/sale/package?customer=${c.id}`))}>
+                <Tag /> ขายแพ็กเกจ
+              </Button>
+            )}
             <Button onClick={() => navigate(`/booking?customer=${c.id}`)}>
               <CalendarPlus /> จองคิว
             </Button>

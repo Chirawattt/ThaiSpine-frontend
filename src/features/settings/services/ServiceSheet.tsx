@@ -56,11 +56,11 @@ export function ServiceSheet({ service, groupId, onClose }: { service?: Service;
   }
   const invalid = !!(errors.name || errors.group || errors.kinds || errors.rows.some(Boolean) || !rows.length)
 
-  const save = () => {
+  const save = async () => {
     setTried(true)
     if (invalid) return
     const n = name.trim()
-    const err = saveService({
+    const err = await saveService({
       id: service?.id ?? `sv${Date.now()}`,
       groupId: group,
       name: n,

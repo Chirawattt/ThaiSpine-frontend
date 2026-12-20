@@ -41,8 +41,8 @@ export function StaffTab({ lead }: { lead: ReactNode }) {
   const match = (s: Staff) => !needle || `${s.nickname} ${fullName(s)}`.toLowerCase().includes(needle)
   const isOpen = (id: string) => open[id] ?? true
 
-  const toggleActive = (s: Staff) => {
-    const err = saveStaff({ ...s, active: !s.active })
+  const toggleActive = async (s: Staff) => {
+    const err = await saveStaff({ ...s, active: !s.active })
     if (err) toast.error(err)
     else toast.success(s.active ? `ย้าย ${s.nickname} ไปพักงานแล้ว` : `เรียก ${s.nickname} กลับมาทำงานแล้ว`)
   }

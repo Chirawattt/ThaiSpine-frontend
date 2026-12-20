@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { salesEnabled } from '@/lib/features'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { hhmm, isISODate, paymentStatus, todayISO } from '../../lib/format'
 import { typeName } from '../../lib/staff'
@@ -90,12 +91,16 @@ export function BoardPage() {
         </dl>
 
         <div className="flex flex-wrap gap-3 sm:ml-auto sm:justify-end">
-          <Button variant="outline" onClick={() => withShift(() => navigate('/sale'))}>
-            <ShoppingBag /> ขายสินค้า
-          </Button>
-          <Button variant="outline" onClick={() => withShift(() => navigate('/sale/package'))}>
-            <Ticket /> ขายแพ็กเกจ/วอเชอร์
-          </Button>
+          {salesEnabled && (
+            <>
+              <Button variant="outline" onClick={() => withShift(() => navigate('/sale'))}>
+                <ShoppingBag /> ขายสินค้า
+              </Button>
+              <Button variant="outline" onClick={() => withShift(() => navigate('/sale/package'))}>
+                <Ticket /> ขายแพ็กเกจ/วอเชอร์
+              </Button>
+            </>
+          )}
           <Button
             disabled={isPast}
             title={isPast ? 'วันที่ผ่านมาแล้วจองไม่ได้' : undefined}

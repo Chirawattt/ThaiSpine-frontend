@@ -20,10 +20,16 @@ export function ChannelsPage() {
   const [tab, setTab] = useState<Tab>('booking')
   const [shut, setShut] = useState<Record<string, boolean>>({})
   const [dlg, setDlg] = useState<{ channel?: Channel; kind?: 'booking' | 'agency'; pay?: PayChannel; method?: PayChannel['method']; newPay?: boolean; newBooking?: boolean } | null>(null)
-  const [del, setDel] = useState<{ title: string; run: () => string | null } | null>(null)
+  const [del, setDel] = useState<{ title: string; run: () => Promise<string | null> } | null>(null)
 
-  const result = (label: string, active: boolean, err: string | null) => (err ? toast.error(err) : toast.success(active ? `เปิดใช้งาน ${label} แล้ว` : `ปิดใช้งาน ${label} แล้ว`))
-  const setting = (patch: Partial<typeof settings>) => { saveSettings({ ...settings, ...patch }); toast.success('บันทึกการตั้งค่าแล้ว') }
+  const result = async (label: string, active: boolean, saving: Promise<string | null>) => {
+    const err = await saving
+    return err ? toast.error(err) : toast.success(active ? `เปิดใช้งาน ${label} แล้ว` : `ปิดใช้งาน ${label} แล้ว`)
+  }
+  const setting = async (patch: Partial<typeof settings>) => {
+    const err = await saveSettings({ ...settings, ...patch })
+    return err ? toast.error(err) : toast.success('บันทึกการตั้งค่าแล้ว')
+  }
 
   const row = (r: RowData) => (
     <li key={r.id} className={`flex min-w-0 items-center gap-3 rounded-lg border border-wood-100 bg-white px-3.5 py-2 ${r.active ? '' : 'text-ink/60'}`}>
