@@ -4,11 +4,12 @@ import type { CashRow, CashRowType } from '@/lib/cashier'
 import type { Column } from '@/lib/table'
 
 const typeLabel: Record<CashRowType, string> = { open: 'เปิดกะ', in: 'เงินเข้า', out: 'เงินออก', close: 'ปิดกะ' }
-const typeIcon: Record<CashRowType, { Icon: LucideIcon; tone: string }> = {
-  open: { Icon: LockOpen, tone: 'text-ink/50' },
-  in: { Icon: ArrowDownToLine, tone: 'text-leaf-600' },
-  out: { Icon: ArrowUpFromLine, tone: 'text-danger' },
-  close: { Icon: Lock, tone: 'text-ink/50' },
+// วงกลมสีทึบ + ตัวหนังสือสีเดียวกัน: กวาดตาแยกประเภทได้โดยไม่ต้องอ่าน
+const typeStyle: Record<CashRowType, { Icon: LucideIcon; dot: string; text: string }> = {
+  open: { Icon: LockOpen, dot: 'bg-honey-500', text: 'text-honey-600' },
+  in: { Icon: ArrowDownToLine, dot: 'bg-leaf-600', text: 'text-leaf-600' },
+  out: { Icon: ArrowUpFromLine, dot: 'bg-danger', text: 'text-danger' },
+  close: { Icon: Lock, dot: 'bg-ink', text: 'text-ink' },
 }
 const typeOrder = Object.keys(typeLabel)
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}฿${baht(Math.abs(n))}`
@@ -18,10 +19,12 @@ export const cashColumns: Column<CashRow>[] = [
   { key: 'time', label: 'เวลา', fixed: true, className: 'whitespace-nowrap', sort: (r) => r.i, csv: (r) => hhmm(r.at), cell: (r) => `${hhmm(r.at)} น.` },
   { key: 'type', label: 'ประเภท', sort: (r) => typeOrder.indexOf(r.type), csv: (r) => typeLabel[r.type],
     cell: (r) => {
-      const { Icon, tone } = typeIcon[r.type]
+      const { Icon, dot, text } = typeStyle[r.type]
       return (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <Icon className={`size-4 ${tone}`} aria-hidden />
+        <span className={`inline-flex items-center gap-2 font-semibold whitespace-nowrap ${text}`}>
+          <span className={`flex size-6 items-center justify-center rounded-full text-white ${dot}`}>
+            <Icon className="size-3.5" aria-hidden />
+          </span>
           {typeLabel[r.type]}
         </span>
       )
