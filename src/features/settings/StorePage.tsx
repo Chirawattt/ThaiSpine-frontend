@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Clock, Store } from 'lucide-react'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -7,10 +8,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Toggle } from '@/components/ui/toggle'
 import { useStore } from '@/mock/store'
 import type { DayHours, StoreInfo } from '@/types'
-import { Card, Section, SettingsShell, Tabs } from './SettingsShell'
+import { Group, SettingsShell } from './SettingsShell'
 import { useDraft } from './useDraft'
-
-type Tab = 'info' | 'hours'
 
 // จันทร์ก่อน; index = วันในสัปดาห์ของ JS (0 = อาทิตย์)
 const DAYS = [
@@ -45,7 +44,6 @@ function TimeSelect({ label, value, options, disabled, invalid, onChange }: { la
 export function StorePage() {
   const { shop, saveShop } = useStore()
   const d = useDraft(shop, saveShop)
-  const [tab, setTab] = useState<Tab>('info')
   const { info, hours } = d.draft
   const errors = infoErrors(info)
   const badHours = hours.some((h) => h.open && h.to <= h.from)
@@ -74,10 +72,9 @@ export function StorePage() {
 
   return (
     <SettingsShell title="ข้อมูลร้าน" dirty={d.dirty} canSave={Object.keys(errors).length === 0 && !badHours} onSave={d.save} onReset={d.reset}>
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'info', label: 'ข้อมูลร้าน' }, { value: 'hours', label: 'เวลาเปิด/ปิดร้าน' }]} />
-      <Card>
-        {tab === 'info' && (
-          <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
+        <Group title="รายละเอียดร้าน" icon={Store}>
+          <div className="grid gap-4 py-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="st-code">รหัสร้าน (Store ID)</FieldLabel>
               <Input id="st-code" value={info.code} readOnly className="bg-muted/50" />
@@ -115,9 +112,11 @@ export function StorePage() {
               <Textarea id="st-addr" rows={3} {...text('address')} />
             </Field>
           </div>
-        )}
-        {tab === 'hours' && (
-          <Section title="วันและเวลาเปิด/ปิดร้าน" hint="กดชื่อวันเพื่อเปิด/ปิดร้านวันนั้น เวลาปิด 24:00 = ปิดเที่ยงคืน">
+        </Group>
+
+        <Group title="เวลาเปิด/ปิดร้าน" icon={Clock}>
+          <div className="space-y-2.5 py-4">
+            <p className="text-sm text-ink/70">กดชื่อวันเพื่อเปิด/ปิดร้านวันนั้น เวลาปิด 24:00 = ปิดเที่ยงคืน</p>
             <label className="flex items-center gap-3 py-1 text-sm">
               <Switch checked={same} onCheckedChange={(on) => { setSame(on); if (on) setAll({ from: ref.from, to: ref.to }) }} />
               ใช้เวลาเปิด/ปิดเดียวกันทุกวัน
@@ -125,16 +124,16 @@ export function StorePage() {
             {same && <div className="py-1">{timeRow(ref, setAll, 'ทุกวัน')}</div>}
             <ul className="divide-y divide-wood-100">
               {DAYS.map(({ i, label }) => (
-                <li key={i} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <li key={i} className="flex flex-wrap items-center gap-3 py-2.5">
                   <Toggle variant="chip" pressed={hours[i].open} onPressedChange={(open) => setDay(i, { open })} className="min-w-32 justify-center">{label}</Toggle>
                   {hours[i].open ? (!same && timeRow(hours[i], (p) => setDay(i, p), label)) : <span className="text-sm text-ink/70">ปิดทำการ</span>}
                 </li>
               ))}
             </ul>
             {badHours && <p role="alert" className="text-sm text-danger">เวลาปิดต้องอยู่หลังเวลาเปิด</p>}
-          </Section>
-        )}
-      </Card>
+          </div>
+        </Group>
+      </div>
     </SettingsShell>
   )
 }

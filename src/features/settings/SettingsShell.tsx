@@ -14,7 +14,7 @@ export function SettingsShell({ title, lead, dirty, canSave = true, onSave, onRe
         if (dirty && canSave) onSave()
       }}
     >
-      <div className="min-h-0 flex-1 overflow-auto p-5">
+      <div className="relative min-h-0 flex-1 overflow-auto p-5">
         {title && <h1 className="mb-4 text-2xl font-semibold">{title}</h1>}
         {lead}
         {children}
@@ -61,3 +61,16 @@ export function Section({ title, hint, icon: Icon, children }: { title: string; 
 export const Card = ({ children }: { children: ReactNode }) => (
   <div className="max-w-3xl rounded-xl border border-wood-100 bg-white p-5">{children}</div>
 )
+
+/** การ์ดหนึ่งหมวด: หัวการ์ด + เนื้อหาแต่ละข้อคั่นด้วยเส้น */
+export function Group({ title, icon: Icon, className = '', children }: { title: string; icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; className?: string; children: ReactNode }) {
+  return (
+    <section className={`rounded-xl border border-wood-200 bg-white ${className}`}>
+      <h2 className="flex items-center gap-2 border-b border-wood-100 px-5 py-3 font-semibold">
+        <Icon className="size-5 text-wood-800" aria-hidden />
+        {title}
+      </h2>
+      <div className="divide-y divide-wood-100 px-5">{children}</div>
+    </section>
+  )
+}
