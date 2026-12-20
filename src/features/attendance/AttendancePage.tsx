@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, CalendarDays } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, Clock } from 'lucide-react'
 import { StaffAvatar } from '@/components/StaffAvatar'
 import { Button } from '@/components/ui/button'
-import { thaiDateLong, todayISO } from '@/lib/format'
+import { thaiDateLong, toISODate, todayISO } from '@/lib/format'
 import { typeName, worksOn } from '@/lib/staff'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../../mock/store'
 import type { Staff } from '../../types'
 
@@ -35,10 +35,7 @@ export function AttendancePage() {
     <div className="mx-auto max-w-4xl px-6 py-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-2xl font-semibold">เข้างาน</h1>
-        <p className="flex items-center gap-1.5 text-lg text-wood-800">
-          <CalendarDays className="size-5 self-center text-wood-600" aria-hidden />
-          {thaiDateLong(todayISO())}
-        </p>
+        <DateClock />
       </div>
       <p className="mt-1 text-sm text-ink/60">ลำดับคิว = ลำดับที่กดเริ่มงาน เลื่อนขึ้นลงได้ หมอที่เริ่มงานแล้วได้ประกันมือเต็มวัน</p>
 
@@ -85,5 +82,26 @@ export function AttendancePage() {
         </section>
       </div>
     </div>
+  )
+}
+
+// แยกจากหน้า: re-render ตามเวลาเฉพาะส่วนนี้ และวันที่เปลี่ยนเองเมื่อข้ามเที่ยงคืน
+function DateClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 500)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <>
+      <p className="flex items-center gap-1.5 text-lg text-wood-800">
+        <CalendarDays className="size-5 self-center text-wood-600" aria-hidden />
+        {thaiDateLong(toISODate(now))}
+      </p>
+      <time dateTime={now.toISOString()} className="ml-auto flex items-center gap-2 self-center text-3xl font-semibold text-wood-800 tabular-nums">
+        <Clock className="size-6 text-wood-600" aria-hidden />
+        {now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+      </time>
+    </>
   )
 }
