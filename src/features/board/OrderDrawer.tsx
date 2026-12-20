@@ -1,4 +1,4 @@
-import { MoveRight, Star } from 'lucide-react'
+import { BedSingle, CalendarClock, Check, Clock, HandCoins, HandHeart, MessageCircle, MoveRight, Phone, Play, Printer, ShoppingBag, Star, Ticket, User, UserRound, UserX, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -55,10 +55,10 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-wood-100 pb-4 text-sm">
-            <Info label={isSaleOnly(order) ? 'ผู้ซื้อ' : 'ลูกค้า'} value={customerName} />
-            <Info label="เบอร์โทร" value={phone} />
-            <Info label="วันที่และเวลา" value={`${thaiDateShort(order.date)}${time && ` · ${time}`}`} />
-            <Info label="ช่องทางการจอง" value={isSaleOnly(order) ? '' : [channel?.name, order.agencyRef].filter(Boolean).join(' ')} />
+            <Info icon={User} label={isSaleOnly(order) ? 'ผู้ซื้อ' : 'ลูกค้า'} value={customerName} />
+            <Info icon={Phone} label="เบอร์โทร" value={phone} />
+            <Info icon={CalendarClock} label="วันที่และเวลา" value={`${thaiDateShort(order.date)}${time && ` · ${time}`}`} />
+            <Info icon={MessageCircle} label="ช่องทางการจอง" value={isSaleOnly(order) ? '' : [channel?.name, order.agencyRef].filter(Boolean).join(' ')} />
           </dl>
           {order.note && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm">{order.note}</p>}
           {order.payNote && <p className="rounded-lg border border-wood-200 px-3 py-2 text-sm">หมายเหตุการชำระ: {order.payNote}</p>}
@@ -73,15 +73,19 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
                 return (
                   <div key={i.id} className="rounded-lg border border-wood-100 p-3 text-sm">
                     <div className="flex justify-between font-medium">
-                      <span>{svc.name} {i.duration} นาที</span>
+                      <span className="flex items-center gap-1.5"><HandHeart className="size-4 shrink-0 text-wood-600" aria-hidden />{svc.name} {i.duration} นาที</span>
                       <span>฿{baht(i.price)}</span>
                     </div>
                     {i.addons?.map((a) => (
                       <div key={a.id} className="mt-0.5 flex justify-between text-ink/70"><span>+ {a.name}</span><span>฿{baht(a.price)}</span></div>
                     ))}
-                    <div className="mt-1 flex items-center gap-1 text-ink/60">
-                      {hhmm(i.start)}–{hhmm(i.start + i.duration)}, หมอ {staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ'}
-                      {i.isRequest && <Star size={12} className="fill-honey-500 text-honey-500" aria-label="ลูกค้าขอ" />}, เตียง {beds.find((b) => b.id === i.bedId)?.name ?? 'ยังไม่ระบุ'}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink/60 [&>span]:flex [&>span]:items-center [&>span]:gap-1">
+                      <span><Clock className="size-3.5" aria-hidden />{hhmm(i.start)}–{hhmm(i.start + i.duration)}</span>
+                      <span>
+                        <UserRound className="size-3.5" aria-hidden />หมอ {staff.find((s) => s.id === i.staffId)?.nickname ?? 'ยังไม่ระบุ'}
+                        {i.isRequest && <Star size={12} className="fill-amber-400 text-amber-500" aria-label="ลูกค้าขอ" />}
+                      </span>
+                      <span><BedSingle className="size-3.5" aria-hidden />เตียง {beds.find((b) => b.id === i.bedId)?.name ?? 'ยังไม่ระบุ'}</span>
                     </div>
                     {canEditAddons(order) && (() => {
                       const list = addonsFor(addons, services, i.serviceId)
@@ -107,7 +111,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
 
           {order.packageSale && (
             <section>
-              <h3 className="mb-2 text-sm font-medium text-ink/60">แพ็กเกจ</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink/60"><Ticket className="size-4" aria-hidden />แพ็กเกจ</h3>
               <div className="flex justify-between rounded-lg border border-wood-100 p-3 text-sm">
                 <span>{order.packageSale.name} — {order.packageSale.customerName}</span><span>฿{baht(order.packageSale.price)}</span>
               </div>
@@ -116,7 +120,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
 
           {order.voucherSale && (
             <section>
-              <h3 className="mb-2 text-sm font-medium text-ink/60">วอเชอร์</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink/60"><Ticket className="size-4" aria-hidden />วอเชอร์</h3>
               <div className="rounded-lg border border-wood-100 p-3 text-sm">
                 <div className="flex justify-between"><span>{order.voucherSale.name}</span><span>฿{baht(order.voucherSale.price)}</span></div>
                 <p className="mt-1 font-medium tracking-wider break-all select-all">{order.voucherSale.codes.join(', ')}</p>
@@ -126,7 +130,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
 
           {order.products && (
             <section>
-              <h3 className="mb-2 text-sm font-medium text-ink/60">สินค้า</h3>
+              <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink/60"><ShoppingBag className="size-4" aria-hidden />สินค้า</h3>
               <ul className="space-y-1 rounded-lg border border-wood-100 p-3 text-sm">
                 {order.products.map((l) => (
                   <li key={l.id} className="flex justify-between"><span>{l.name} ×{l.qty}</span><span>฿{baht(l.qty * l.price)}</span></li>
@@ -173,17 +177,17 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
 
         {/* แถวบน = จัดการคิว (กว้างเท่ากัน) · แถวล่าง = ชำระเงิน เต็มแถวเสมอ */}
         <footer className="space-y-2 border-t border-wood-100 px-5 py-3.5">
-          <div className="flex gap-2 *:flex-1 empty:hidden">
-            {order.status === 'booked' && <Button variant="outline" onClick={() => set('in_service')}>เริ่มบริการ</Button>}
-            {order.status === 'in_service' && <Button variant="outline" onClick={() => set('completed')}>จบบริการ</Button>}
-            {order.status === 'booked' && pay === 'unpaid' && <Button variant="outline" onClick={() => set('no_show')}>ลูกค้าไม่มา</Button>}
+          <div className="flex gap-2 *:flex-1 *:px-2 empty:hidden">
+            {order.status === 'booked' && <Button variant="outline" onClick={() => set('in_service')}><Play /> เริ่มบริการ</Button>}
+            {order.status === 'in_service' && <Button variant="outline" onClick={() => set('completed')}><Check /> จบบริการ</Button>}
+            {order.status === 'booked' && pay === 'unpaid' && <Button variant="outline" onClick={() => set('no_show')}><UserX /> ลูกค้าไม่มา</Button>}
             {['booked', 'in_service'].includes(order.status) && pay === 'unpaid' && !cancelling && (
-              <Button variant="destructive" onClick={() => setCancelling(true)}>ยกเลิก</Button>
+              <Button variant="destructive" onClick={() => setCancelling(true)}><X /> ยกเลิก</Button>
             )}
-            {pay === 'paid' && <Button variant="outline" onClick={() => setPrinting(true)}>พิมพ์ใบเสร็จ</Button>}
+            {pay === 'paid' && <Button variant="outline" onClick={() => setPrinting(true)}><Printer /> พิมพ์ใบเสร็จ</Button>}
           </div>
           {order.status !== 'cancelled' && order.status !== 'no_show' && pay !== 'paid' && (
-            <Button size="lg" className="w-full" onClick={() => withShift(() => navigate(`/payment/${order.id}`))}>ชำระเงิน</Button>
+            <Button size="lg" className="w-full" onClick={() => withShift(() => navigate(`/payment/${order.id}`))}><HandCoins /> ชำระเงิน</Button>
           )}
         </footer>
       </SheetContent>
@@ -192,10 +196,10 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
   )
 }
 
-function Info({ label, value }: { label: string; value?: string }) {
+function Info({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string }) {
   return (
     <div>
-      <dt className="text-ink/55">{label}</dt>
+      <dt className="flex items-center gap-1.5 text-ink/55"><Icon className="size-3.5" aria-hidden />{label}</dt>
       <dd className="mt-0.5 font-medium">{value || '-'}</dd>
     </div>
   )
