@@ -23,7 +23,9 @@ export function ReceiptPrint({ order, settings, onDone }: { order: Order; settin
   useEffect(() => {
     if (started.current) return
     started.current = true
-    window.print()
+    // รอให้โลโก้โหลดเสร็จก่อน ไม่งั้นใบแรกอาจพิมพ์ออกมาไม่มีรูป
+    const imgs = [...document.querySelectorAll<HTMLImageElement>('#print-root img')]
+    void Promise.all(imgs.map((img) => img.decode().catch(() => {}))).then(() => window.print())
   }, [])
 
   return createPortal(<div id="print-root" className="hidden print:block"><Receipt m={m} s={settings} posId={shop.info.code} /></div>, document.body)

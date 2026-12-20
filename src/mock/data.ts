@@ -260,6 +260,6 @@ export const currentUserId = 'u2'
 
 export const defaultReceipt: ReceiptSettings = {
   nameTh: defaultShop.info.name, addressTh: defaultShop.info.address, nameEn: 'Thai Spine', addressEn: '123 Example Road, Example District, Example Province 10000',
-  phone: defaultShop.info.phone, taxId: '', logo: '', kind: 'receipt', lang: 'th', group: 'item', nameMode: 'nickname', customerInfo: 'name',
+  phone: defaultShop.info.phone, taxId: '', logo: '/logo-black.png', kind: 'receipt', lang: 'th', group: 'item', nameMode: 'nickname', customerInfo: 'name',
   packageMode: 'summary', voucherMode: 'summary', showPayments: true, showPosId: false, showNote: false, showSignature: false,
 }

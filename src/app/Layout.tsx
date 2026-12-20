@@ -74,14 +74,14 @@ export function Layout() {
         className={`flex shrink-0 flex-col bg-wood-900 text-wood-100 transition-[width] duration-200 ${open ? 'w-52' : 'w-16'}`}
         aria-label="เมนูหลัก"
       >
-        <div className={`flex items-center py-4 ${open ? 'justify-between pr-2 pl-5' : 'justify-center'}`}>
-          {open && (
+        <div className={`flex py-4 ${open ? 'items-start justify-between pr-2 pl-4' : 'flex-col items-center gap-2'}`}>
+          {open ? (
             <div>
-              <div className="text-lg font-bold text-white">
-                Thai<span className="text-honey-500">Spine</span>
-              </div>
-              <div className="text-xs text-wood-200">สาขาหลัก</div>
+              <img src="/logo-white.png" alt="ไทยสไพน์ นวดเพื่อสุขภาพ" width={420} height={225} className="h-auto w-36" />
+              <div className="mt-1 text-xs text-wood-200">สาขาหลัก</div>
             </div>
+          ) : (
+            <img src="/logo-mark-white.png" alt="" width={70} height={128} className="h-10 w-auto" />
           )}
           <button
             className="grid size-10 place-items-center rounded-lg text-wood-200 hover:bg-white/8 hover:text-white"
