@@ -4,7 +4,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { salesEnabled } from '../../lib/features'
+import { cardWalletEnabled, salesEnabled } from '../../lib/features'
 import { baht } from '../../lib/format'
 import { methodLabel } from '../../lib/labels'
 import { hoursText, isVoucher, targets, type Wallet } from '../../lib/package'
@@ -12,7 +12,7 @@ import { useStore } from '../../mock/store'
 import type { PayMethod } from '../../types'
 import type { Bill } from './useBill'
 
-const methods: PayMethod[] = ['cash', 'card', 'transfer', 'ewallet']
+const methods: PayMethod[] = cardWalletEnabled ? ['cash', 'card', 'transfer', 'ewallet'] : ['cash', 'transfer']
 const methodIcon = { cash: Banknote, card: CreditCard, transfer: Landmark, ewallet: WalletIcon }
 const subLabel = { card: 'ประเภทบัตร', transfer: 'บัญชีที่รับโอน', ewallet: 'E-Wallet' } as const
 const leftText = (p: Wallet) => (p.kind === 'cash' ? `฿${baht(p.left)}` : p.kind === 'hours' ? hoursText(p.left) : `${p.left} ครั้ง`)
