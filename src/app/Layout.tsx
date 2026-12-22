@@ -55,7 +55,7 @@ const menu: MenuItem[] = [
 const KEY = 'thaispine.sidebar'
 
 export function Layout() {
-  const { shiftPrompt, shift, withShift, users, currentUserId, logout } = useStore()
+  const { shiftPrompt, shift, withShift, users, currentUserId, canManage, logout } = useStore()
   const me = users.find((u) => u.id === currentUserId)
   const { pathname } = useLocation()
   // ผู้ใช้กาง/หุบเองเป็นหลัก ไม่งั้นกางตามหมวดที่อยู่
@@ -104,7 +104,7 @@ export function Layout() {
         </div>
 
         <ul className="flex-1 space-y-0.5 overflow-y-auto px-2">
-          {menu.map(({ to, base, label, icon: Icon, children }) => {
+          {menu.filter((m) => m.to !== '/wages' || canManage).map(({ to, base, label, icon: Icon, children }) => {
             const inGroup = !!base && (pathname === base || pathname.startsWith(`${base}/`))
             const expanded = children && open ? (manual[to] ?? inGroup) : false
             // เมนูเดี่ยว หรือ sidebar ย่อ (เมนูย่อยแสดงไม่ได้ → ไปหน้าแรกของหมวด)

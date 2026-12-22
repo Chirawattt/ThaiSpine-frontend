@@ -10,7 +10,7 @@ import { bedLive } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
 import { userErrors, userGuard } from '../lib/user'
-import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
+import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, Wages, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
 
 const upsert = <T extends { id: string }>(all: T[], x: T) => (all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x])
@@ -46,9 +46,15 @@ interface Store {
   closeShift: (counted: number, note: string) => Promise<string | null>
   /** คืนเงินทั้งออเดอร์ (เจ้าของ/ผู้จัดการ) — paid = ยอดรับสุทธิรวมทิปที่หน้าจอแสดง */
   refund: (orderId: string, paid: number, reason: string) => Promise<string | null>
-  /** รอบเคลียร์ค่ามือ ใหม่สุดอยู่ท้าย */
-  wageClears: WageClear[]
-  clearWages: (c: Pick<WageClear, 'staffId' | 'until' | 'total' | 'keys'>) => void
+  /** เจ้าของ/ผู้จัดการ — ค่ามือดูและเคลียร์ได้เฉพาะสิทธิ์นี้ */
+  canManage: boolean
+  /** null = ยังไม่ได้โหลด (หน้าที่ใช้เรียก loadWages เอง) */
+  wages: Wages | null
+  loadWages: () => Promise<string | null>
+  /** total = ยอดค้างที่หน้าจอแสดง — server ปฏิเสธถ้าไม่ตรง */
+  clearWages: (until: string, staff: { staffId: string; total: number }[]) => Promise<string | null>
+  voidWageClear: (id: string) => Promise<string | null>
+  cancelAttendance: (staffId: string, date: string) => Promise<string | null>
   settings: AppSettings
   saveSettings: (s: AppSettings) => Promise<string | null>
   receipt: ReceiptSettings
@@ -186,7 +192,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [shift, setShift] = useState<Shift | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
   const [lastClose, setLastClose] = useState(0)
-  const [wageClears, setWageClears] = useState<WageClear[]>([])
+  const [wages, setWages] = useState<Wages | null>(null)
   const [settings, setSettings] = useState(mock.defaultSettings)
   const [shop, setShop] = useState(mock.defaultShop)
   const [receipt, setReceipt] = useState(mock.defaultReceipt)
@@ -300,12 +306,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     nationalities: into('/nationalities', setNationalities),
     occupations: into('/occupations', setOccupations),
     customers: into('/customers', setCustomers),
+    wages: into('/wages', setWages),
   }
   type Key = keyof typeof loaders
   const reload = (keys: Key[]) => Promise.all(keys.map((k) => loaders[k]()))
 
   const signedIn = async (me: User) => {
-    await reload(Object.keys(loaders) as Key[])
+    // ค่ามือโหลดแยก: พนักงานไม่มีสิทธิ์ และโหลดพลาดต้องไม่ทำให้เข้าแอปไม่ได้ — ของผู้ใช้คนก่อนต้องไม่ค้าง
+    setWages(null)
+    await reload((Object.keys(loaders) as Key[]).filter((k) => k !== 'wages'))
+    if (me.role !== 'staff') void reload(['wages']).catch(() => {})
     setCurrentUserId(me.id)
   }
   useEffect(() => {
@@ -418,8 +428,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // expected = ยอดที่หน้าจอแสดงอยู่ ถ้าในฐานไม่ตรง server ให้ตรวจใหม่
       return send(['cashier', 'shifts'], 'POST', '/cashier/close', { no: shift.no, expected: drawerCash(shift), counted, note })
     },
-    wageClears,
-    clearWages: (c) => setWageClears((all) => [...all, { ...c, id: `w${Date.now()}`, date: todayISO(), at: nowMinutes() }]),
+    canManage: users.some((u) => u.id === currentUserId && u.role !== 'staff'),
+    wages,
+    loadWages: () => change([], () => reload(['wages'])),
+    clearWages: (until, staff) => send(['wages'], 'POST', '/wages/clear', { until, staff }),
+    voidWageClear: (id) => send(['wages'], 'POST', `/wages/clears/${id}/void`),
+    cancelAttendance: (staffId, date) => send(['wages', 'attendance'], 'POST', '/wages/cancel-attendance', { staffId, date }),
     settings,
     saveSettings: (v) => send(['settings'], 'PUT', '/settings', v),
     receipt,
@@ -650,11 +664,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     commissionRules,
     saveCommission: (rules, base) => send(['commission', 'services'], 'PUT', '/commission', { ...rules, base }),
     saveStaff: (s) => save(['staff'], '/staff', staffList, s),
-    deleteStaff: async (id) => {
-      // การเคลียร์ค่ามือยังอยู่ในหน่วยความจำ (เฟส 2) จึงตรวจที่นี่
-      if (wageClears.some((c) => c.staffId === id)) return `${staff.find((s) => s.id === id)?.nickname} มีประวัติค่ามือแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน`
-      return send(['staff', 'commission'], 'DELETE', `/staff/${id}`)
-    },
+    deleteStaff: (id) => send(['staff', 'commission'], 'DELETE', `/staff/${id}`),
     saveStaffType: (t) => save(['staffTypes'], '/staff-types', staffTypes, t),
     deleteStaffType: (id) => send(['staffTypes', 'commission'], 'DELETE', `/staff-types/${id}`),
     setItemAddons: (orderId, itemId, addons) => send(['orders'], 'PUT', `/orders/${orderId}/items/${itemId}/addons`, { addons }),

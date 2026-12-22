@@ -464,18 +464,42 @@ export interface CustomerPackage {
   expiresAt: string
 }
 
-/** รอบเคลียร์ค่ามือ — keys = "staffId|YYYY-MM-DD" ของวันที่ถูกเคลียร์ (ล็อกแล้วไม่คิดซ้ำ) */
+/** ค่ามือของหมอหนึ่งคนหนึ่งวัน — server คิด (GET /wages) */
+export interface WageDay {
+  staffId: string
+  date: string
+  attended: boolean
+  guarantee: number
+  /** ค่าบริการ + บริการเสริม */
+  commission: number
+  /** เติมให้ถึงประกันมือ */
+  topup: number
+  requestFee: number
+  payable: number
+  /** เคลียร์ไปแล้ว — ค้างจ่าย = payable - paid (ติดลบได้) */
+  paid: number
+  items: { id: string; serviceId: string; duration: number; start: number; isRequest: boolean; commission: number; addons: string[] }[]
+}
+
 export interface WageClear {
   id: string
-  /** null = เคลียร์ทุกคน */
-  staffId: string | null
+  staffId: string
   /** เคลียร์ถึงวันที่ YYYY-MM-DD */
   until: string
   total: number
   /** วันและเวลาที่กดเคลียร์ */
   date: string
   at: number
-  keys: string[]
+  by: string
+  voided: boolean
+  days: { date: string; amount: number }[]
+}
+
+export interface Wages {
+  days: WageDay[]
+  clears: WageClear[]
+  /** งานที่ยังไม่มีใครได้ค่ามือ: ยังไม่เริ่ม/ยังไม่จ่าย หรือไม่ได้ระบุหมอ (staffId = null) */
+  open: { staffId: string | null; date: string; orderNo: string }[]
 }
 
 /** ตั้งค่าทั่วไป — ชื่อและค่าตรงกับ stores.settings ใน architecture 5.2.1 */

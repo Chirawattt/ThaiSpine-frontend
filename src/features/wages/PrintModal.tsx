@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { addDays, parseISO, thaiDate, todayISO } from '@/lib/format'
-import { itemName, rateOf, wageDays } from '@/lib/wage'
+import { itemName } from '@/lib/wage'
 import { useStore } from '../../mock/store'
 import { DateNav } from '../board/DateNav'
 import { RangePicker } from '../history/RangePicker'
@@ -90,7 +90,7 @@ function SlipView({ s, when, l, full }: { s: Slip; when: string; l: (typeof L)[L
 }
 
 export function PrintModal({ onClose }: { onClose: () => void }) {
-  const { orders, staff, staffTypes, commissionRules, services } = useStore()
+  const { staff, wages, services } = useStore()
   const today = todayISO()
   const [mode, setMode] = useState<'day' | 'range'>('day')
   const [day, setDay] = useState(today)
@@ -107,18 +107,19 @@ export function PrintModal({ onClose }: { onClose: () => void }) {
 
   const slips = staff
     .map((s) => {
-      const days = wageDays(orders, s, services, staffTypes, commissionRules).filter((d) => d.date >= from && d.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+      // ใบค่ามือ = ยอดทั้งวันของช่วงที่เลือก ไม่ขึ้นกับว่าเคลียร์แล้วหรือยัง
+      const days = (wages?.days ?? []).filter((d) => d.staffId === s.id && d.date >= from && d.date <= to && (d.payable > 0 || d.items.length > 0)).sort((a, b) => a.date.localeCompare(b.date))
       const items = days.flatMap((d) => d.items.map((i) => ({ i, date: d.date })))
       const commission = days.reduce((sum, d) => sum + d.commission, 0)
       const topup = days.reduce((sum, d) => sum + d.topup, 0)
       const requestFee = days.reduce((sum, d) => sum + d.requestFee, 0)
       const label = (it: (typeof items)[number]) => (from === to ? itemName(it.i, services, lang) : `${it.date.slice(5).split('-').reverse().join('/')} ${itemName(it.i, services, lang)}`)
       const rows = full
-        ? items.map((it, n) => ({ qty: n + 1, name: label(it), amount: rateOf(it.i, services, { rules: commissionRules, staff }) }))
+        ? items.map((it, n) => ({ qty: n + 1, name: label(it), amount: it.i.commission }))
         : [...items.reduce((m, it) => {
             const k = itemName(it.i, services, lang)
             const prev = m.get(k) ?? { qty: 0, name: k, amount: 0 }
-            return m.set(k, { ...prev, qty: prev.qty + 1, amount: prev.amount + rateOf(it.i, services, { rules: commissionRules, staff }) })
+            return m.set(k, { ...prev, qty: prev.qty + 1, amount: prev.amount + it.i.commission })
           }, new Map<string, { qty: number; name: string; amount: number }>()).values()]
       const slip: Slip = {
         name: s.nickname,

@@ -1,12 +1,13 @@
 import { CircleDollarSign, Download, ThumbsUp } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { addDays, baht, hhmm, itemTotal, paymentStatus, thaiDateShort, todayISO } from '@/lib/format'
 import { methodLabel, paymentLabel, statusLabel } from '@/lib/labels'
 import { buildReport, FIRST_HOUR, type ItemRow } from '@/lib/report'
 import { downloadCsv, useDataTable, type Column } from '@/lib/table'
-import { itemName, rateOf } from '@/lib/wage'
+import { itemName } from '@/lib/wage'
 import { useStore } from '../../mock/store'
 import { RangePicker } from '../history/RangePicker'
 import { BarList, ColumnChart } from './charts'
@@ -42,15 +43,21 @@ const csvColumns: Column<CsvRow>[] = [
 ]
 
 export function ReportsPage() {
-  const { orders, staff, staffTypes, commissionRules, channels, services: catalog, customers, customerPackages, shifts, shift } = useStore()
+  const { orders, staff, wages, loadWages, canManage, channels, services: catalog, customers, customerPackages, shifts, shift } = useStore()
+  useEffect(() => {
+    if (canManage) void loadWages().then((e) => e && toast.error(e))
+    // โหลดครั้งเดียวตอนเปิดหน้า
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage])
   const today = todayISO()
   const [range, setRange] = useState({ from: addDays(today, -6), to: today })
   const [by, setBy] = useState<'count' | 'revenue'>('count')
   const [dayMode, setDayMode] = useState<'weekday' | 'date'>('weekday')
 
-  const r = buildReport({ orders, staff, staffTypes, commissionRules, services: catalog, channels, customers, packages: customerPackages, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
-  const csvRows: CsvRow[] = r.itemRows.map((x) => ({ ...x, channel: channels.find((c) => c.id === x.order.channelId)?.name ?? '', staff: staff.find((s) => s.id === x.item.staffId)?.nickname ?? '', name: itemName(x.item, catalog), commission: rateOf(x.item, catalog, { rules: commissionRules, staff }) }))
-  const table = useDataTable(csvColumns, csvRows, { storageKey: 'thaispine.report.hidden', sortKey: 'date', tieKey: 'time' })
+  const r = buildReport({ orders, wageDays: wages?.days ?? [], services: catalog, channels, customers, packages: customerPackages, shifts: shift ? [...shifts, shift] : shifts, ...range, today })
+  const commissionOf = new Map(wages?.days.flatMap((d) => d.items.map((i) => [i.id, i.commission] as const)))
+  const csvRows: CsvRow[] = r.itemRows.map((x) => ({ ...x, channel: channels.find((c) => c.id === x.order.channelId)?.name ?? '', staff: staff.find((s) => s.id === x.item.staffId)?.nickname ?? '', name: itemName(x.item, catalog), commission: commissionOf.get(x.item.id) ?? 0 }))
+  const table = useDataTable(canManage ? csvColumns : csvColumns.filter((c) => c.key !== 'commission'), csvRows, { storageKey: 'thaispine.report.hidden', sortKey: 'date', tieKey: 'time' })
 
   const svcTotal = r.services.reduce((s, x) => s + x[by], 0)
   const services = [...r.services].sort((a, b) => b[by] - a[by])
@@ -78,7 +85,7 @@ export function ReportsPage() {
         <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-2xl font-semibold">รายงาน</h1>
           <RangePicker from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-          <Button className="ml-auto" disabled={!csvRows.length} onClick={() => downloadCsv(`report_${range.from}_${range.to}.csv`, table)}>
+          <Button className="ml-auto" disabled={!csvRows.length || (canManage && !wages)} onClick={() => downloadCsv(`report_${range.from}_${range.to}.csv`, table)}>
             <Download /> ดาวน์โหลดข้อมูล
           </Button>
         </header>
@@ -115,10 +122,12 @@ export function ReportsPage() {
             </Card>
           </div>
 
-          <div className="grid grid-rows-2 gap-4">
-            <Card head="ต้นทุนบริการ" value={money(r.commissionCost)} tone="bg-honey-600">
-              <Line label="ค่ามือหมอนวด (รวมส่วนต่างประกันมือ)" value={money(r.commissionCost)} />
-            </Card>
+          <div className={`grid gap-4 ${canManage ? 'grid-rows-2' : ''}`}>
+            {canManage && (
+              <Card head="ต้นทุนบริการ" value={wages ? money(r.commissionCost) : '…'} tone="bg-honey-600">
+                <Line label="ค่ามือหมอนวด (รวมส่วนต่างประกันมือ)" value={wages ? money(r.commissionCost) : '…'} />
+              </Card>
+            )}
             <Card head="รายจ่ายอื่น ๆ" value={money(r.cashOut)} tone="bg-honey-600">
               <Line label="รายจ่ายแคชเชียร์ (นำเงินออก ไม่รวมทิป)" value={money(r.cashOut)} />
             </Card>
