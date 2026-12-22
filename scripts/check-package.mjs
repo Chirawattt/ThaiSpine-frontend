@@ -197,6 +197,23 @@ try {
   assert.equal(stats.spent, 10000, 'ยอดซื้อรวมค่าสินค้าหลังหักส่วนลด ไม่นับบิลยกเลิก')
   assert.equal(stats.visits, 0, 'ซื้อสินค้าอย่างเดียวไม่นับเป็นการมาใช้บริการ')
   assert.equal(stats.orders.length, 2, 'บิลสินค้าขึ้นในประวัติของลูกค้า')
+
+  const { paymentStatus, netByMethod, canEditAddons } = await server.ssrLoadModule('/src/lib/format.ts')
+  const paid = { status: 'booked', guests: [], tip: 0, payments: [{ method: 'cash', amount: 100 }, { method: 'cash', amount: -100 }], refunds: [{ id: 'r' }] }
+  assert.equal(paymentStatus(paid), 'refunded')
+  assert.equal(netByMethod(paid).size, 0, 'คืนแล้วไม่เหลือวิธีชำระ')
+  assert.equal(canEditAddons(paid), true, 'คืนแล้วแก้บริการเสริมได้')
+  const again = { ...paid, payments: [...paid.payments, { method: 'transfer', amount: 50 }], products: [{ id: 'l', qty: 1, price: 200 }] }
+  assert.equal(paymentStatus(again), 'partial', 'คืนแล้วรับใหม่บางส่วน')
+  assert.deepEqual([...netByMethod(again)], [['transfer', 50]])
+  const { buildReport } = await server.ssrLoadModule('/src/lib/report.ts')
+  const visit = { ...paid, id: 'v', date: '2026-12-12', status: 'completed', guests: [{ id: 'g', customerId: 'c1', name: 'a', items: [{ id: 'i', serviceId: 's1', duration: 60, price: 40000, start: 600, staffId: null }] }] }
+  const after = customerStats(people[0], [visit], '2026-12-12')
+  assert.equal(after.spent, 0, 'คืนเงินแล้วไม่นับเป็นยอดซื้อ')
+  assert.equal(after.visits, 1, 'แต่ยังนับว่ามาใช้บริการ')
+  const revenue = (o) => buildReport({ orders: [o], staff: [], staffTypes: [], commissionRules: {}, services: [{ id: 's1', name: 'x', variants: [] }], channels: [], customers: [], packages: [], shifts: [], from: '2026-12-12', to: '2026-12-12', today: '2026-12-12' }).revenue
+  assert.equal(revenue({ ...visit, payments: [], refunds: [] }), 40000)
+  assert.equal(revenue(visit), 0, 'คืนเงินแล้วไม่นับเป็นยอดขาย')
   console.log('package + voucher + wage + room + receipt + user + booking + payment + customer rules ok')
 } finally {
   await server.close()

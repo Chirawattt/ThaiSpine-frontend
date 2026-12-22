@@ -164,7 +164,7 @@ GET    /board?date=             # ตารางคิว: หมอ+เตี�
 GET    /availability?start=&service_variant_id=   # หมอ/เตียงว่าง + หมอแนะนำตามคิว
 CRUD   /orders                  GET /orders?from=&to=&status=&pay_status=&q=   (หน้าประวัติ)
 POST   /orders/{id}/start | /complete | /cancel | /reorder
-POST   /orders/{id}/payments    POST /payments/{id}/refund
+POST   /orders/{id}/payments    POST /orders/{id}/refund
 GET    /orders/{id}/print/{invoice|receipt|worksheet}?lang=
 POST   /rejections
 

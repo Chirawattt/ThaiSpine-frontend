@@ -1,6 +1,6 @@
 import type { Customer, CustomerPackage, Order, PackageKind, PayMethod, ReceiptSettings, Service, Voucher } from '../types'
 import { genderLabel } from './customer'
-import { baht, grossTotal, orderTotal, redeemedTotal } from './format'
+import { baht, grossTotal, netByMethod, orderTotal, redeemedTotal } from './format'
 import { hoursText, kindLabel, walletLive } from './package'
 
 type Lang = 'th' | 'en'
@@ -89,8 +89,7 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
   const vc = ctx.vouchers.filter((v) => used.has(v.id) && v.left > 0)
   if (vc.length) wallets.push({ title: l.vch, rows: walletRows(vc.map((v) => ({ name: `${v.name} (${v.code})`, kind: v.kind, left: v.left })), s.voucherMode, lang) })
 
-  const byMethod = new Map<PayMethod, number>()
-  for (const p of o.payments) byMethod.set(p.method, (byMethod.get(p.method) ?? 0) + p.amount)
+  const byMethod = netByMethod(o)
   // ไม่มียอดรับเงิน (ตัดวอเชอร์เต็มจำนวน) ใช้เวลาขาย
   const at = o.payments.at(-1)?.at ?? o.soldAt
   const buyer = o.buyer ?? (o.packageSale && { name: o.packageSale.customerName, customerId: o.packageSale.customerId })

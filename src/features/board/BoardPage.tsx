@@ -69,11 +69,12 @@ export function BoardPage() {
         ]
       : [{ id: NONE, title: 'ยังไม่ระบุเตียง', sub: unassigned ? `${unassigned} รายการ` : 'ไม่มีรายการค้าง' }, ...bedsOnDate(date).map((b) => ({ id: b.id, title: b.name, sub: placeOf(b, rooms, floors), accent: rooms.find((r) => r.id === b.roomId)?.color || undefined, dim: !bedLive(b, rooms, floors) }))]
 
+  // ยังไม่ชำระ: คืนเงินหลังนวดเสร็จ = ปิดแล้ว; คืนตอนคิวยังไม่จบ = ยังต้องรับใหม่หรือยกเลิก
   const counts = {
     booked: active.filter((o) => o.status === 'booked').length,
     inService: active.filter((o) => o.status === 'in_service').length,
     completed: active.filter((o) => o.status === 'completed').length,
-    unpaid: active.filter((o) => o.status !== 'no_show' && paymentStatus(o) !== 'paid').length,
+    unpaid: active.filter((o) => o.status !== 'no_show' && paymentStatus(o) !== 'paid' && !(o.status === 'completed' && paymentStatus(o) === 'refunded')).length,
   }
 
 

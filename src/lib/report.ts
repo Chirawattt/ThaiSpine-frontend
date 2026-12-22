@@ -1,5 +1,5 @@
 import { genderLabel } from './customer'
-import { addDays, addonsTotal, isSaleOnly, orderTotal, productsTotal, redeemedTotal } from './format'
+import { addDays, addonsTotal, isSaleOnly, orderTotal, paymentStatus, productsTotal, redeemedTotal } from './format'
 import { wageDays } from './wage'
 import type { Channel, CommissionRules, Customer, CustomerPackage, Item, Order, PayMethod, Service, Shift, Staff, StaffType } from '../types'
 
@@ -42,14 +42,15 @@ export const daysIn = (from: string, to: string) => {
 const weekday = (iso: string) => new Date(`${iso}T00:00:00`).getDay()
 
 /**
- * รายงานตามช่วงวันที่ — รายรับคิดตามวันใช้บริการ (ไม่รวมยกเลิก/ไม่มา) ส่วน "เงินเข้า" คิดตามยอดชำระ
+ * รายงานตามช่วงวันที่ — รายรับคิดตามวันใช้บริการ (ไม่รวมยกเลิก/ไม่มา/คืนเงิน) ส่วน "เงินเข้า" คิดตามยอดชำระ
  * แพ็กเกจนับรายรับตอนขาย ยอดที่ตัดแพ็กเกจจึงหักออกจากรายรับ ไม่ให้นับซ้ำ
  * shortcut: Payment.at เป็นนาทีไม่มีวันที่ จึงใช้วันที่ของออเดอร์แทนวันที่ชำระ; ไม่มีข้อมูลวอเชอร์/VAT จึงไม่คิด
  */
 export function buildReport(input: { orders: Order[]; staff: Staff[]; staffTypes: StaffType[]; commissionRules: CommissionRules; services: Service[]; channels: Channel[]; customers: Customer[]; packages: CustomerPackage[]; shifts: Shift[]; from: string; to: string; today: string }) {
   const { orders, staff, staffTypes, commissionRules, services, channels, customers, packages, shifts, from, to, today } = input
   const inRange = orders.filter((o) => o.date >= from && o.date <= to)
-  const isLive = (o: Order) => o.status !== 'cancelled' && o.status !== 'no_show'
+  // คืนเงินแล้วไม่นับเป็นยอดขาย (ค่ามือยังนับ เพราะคิดจากออเดอร์ที่เสร็จแล้ว)
+  const isLive = (o: Order) => o.status !== 'cancelled' && o.status !== 'no_show' && paymentStatus(o) !== 'refunded'
   const liveAll = inRange.filter(isLive)
   // live = ออเดอร์บริการ (มีลูกค้า); ออเดอร์ขายสินค้าอย่างเดียวนับแค่ยอดสินค้า ไม่เข้าจำนวนบิล/ลูกค้า/ช่องทาง
   const live = liveAll.filter((o) => !isSaleOnly(o))

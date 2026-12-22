@@ -1,5 +1,5 @@
 import { CircleCheck, HandCoins, RotateCcw } from 'lucide-react'
-import { baht, hhmm, orderItems, orderTotal, paymentStatus, thaiDateShort } from '@/lib/format'
+import { baht, hhmm, netByMethod, orderItems, orderTotal, paymentStatus, thaiDateShort } from '@/lib/format'
 import { methodLabel, paymentLabel, statusDot, statusLabel } from '@/lib/labels'
 import type { Column } from '@/lib/table'
 import type { Channel, Order, Service, Staff } from '@/types'
@@ -22,7 +22,7 @@ export function toRow(o: Order, staff: Staff[], services: Service[], channels: C
     methods: uniq([
       ...(o.redemptions?.some((r) => r.packageId) || o.discount?.packageId ? ['แพ็กเกจ'] : []),
       ...(o.redemptions?.some((r) => r.voucherId) || o.discount?.voucherId ? ['วอเชอร์'] : []),
-      ...o.payments.map((p) => methodLabel[p.method]),
+      ...[...netByMethod(o).keys()].map((m) => methodLabel[m]),
     ]).join(', '),
     total: orderTotal(o),
     pay: paymentStatus(o),

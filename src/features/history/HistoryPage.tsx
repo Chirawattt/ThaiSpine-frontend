@@ -35,7 +35,7 @@ export function HistoryPage() {
   const table = useDataTable(orderColumns, rows, { storageKey: 'thaispine.history.hidden', sortKey: 'when' })
 
   // ยอดที่ตัดแพ็กเกจนับไปแล้วตอนขายแพ็กเกจ
-  const sales = rows.filter(live).reduce((s, r) => s + r.total - redeemedTotal(r.o), 0)
+  const sales = rows.filter((r) => live(r) && r.pay !== 'refunded').reduce((s, r) => s + r.total - redeemedTotal(r.o), 0)
   const filtered = q !== '' || [status, pay, channel, staffId].some((v) => v !== ALL)
   const clear = () => {
     setQ('')
@@ -74,7 +74,7 @@ export function HistoryPage() {
 
         <p className="mb-2 text-sm text-ink/60" aria-live="polite">
           {rows.length} ออเดอร์ · ยอดขาย <span className="font-semibold text-ink">฿{baht(sales)}</span>
-          <span className="text-ink/45"> (ไม่รวมยกเลิก/ไม่มา)</span>
+          <span className="text-ink/45"> (ไม่รวมยกเลิก/ไม่มา/คืนเงิน)</span>
         </p>
 
         {rows.length === 0 ? (

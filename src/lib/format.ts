@@ -1,4 +1,4 @@
-import type { Item, Order, PaymentStatus } from '../types'
+import type { Item, Order, PaymentStatus, PayMethod } from '../types'
 
 // ช่วงเวลาที่ตารางคิวแสดง / รับจองได้
 export const DAY_START = 10 * 60
@@ -49,16 +49,24 @@ export const grossTotal = (o: Order) => orderItems(o).reduce((s, i) => s + itemT
 export const redeemedTotal = (o: Order) => (o.redemptions ?? []).reduce((s, r) => s + r.amount, 0)
 export const orderTotal = (o: Order) => grossTotal(o) - (o.discount?.amount ?? 0)
 /** แก้บริการเสริมได้ถึงก่อนรับเงินก้อนแรก (รวมตอนบริการเสร็จแล้วรอจ่าย) */
-export const canEditAddons = (o: Order) => ['booked', 'in_service', 'completed'].includes(o.status) && o.payments.length === 0 && !o.redemptions?.length
+export const canEditAddons = (o: Order) => ['booked', 'in_service', 'completed'].includes(o.status) && !o.receiptNo && paidAmount(o) === 0 && !o.redemptions?.length
 /** ออเดอร์ขายสินค้าอย่างเดียว (ไม่มีลูกค้า/คิว) */
 export const isSaleOnly = (o: Order) => o.guests.length === 0
 /** จ่ายแล้ว = เงินที่รับ (ไม่รวมทิป) + ยอดที่แพ็กเกจจ่ายแทน */
 export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount, 0) - o.tip + redeemedTotal(o)
 
+/** ยอดรับสุทธิต่อวิธีชำระ (หักคืนแล้ว) — ตัดวิธีที่เหลือ 0 */
+export function netByMethod(o: Order) {
+  const sums = new Map<PayMethod, number>()
+  for (const p of o.payments) sums.set(p.method, (sums.get(p.method) ?? 0) + p.amount)
+  return new Map([...sums].filter(([, amount]) => amount !== 0))
+}
+
 export function paymentStatus(o: Order): PaymentStatus {
   // server ออกเลขใบเสร็จเมื่อจ่ายครบ (รวมบิลยอด 0)
   if (o.receiptNo) return 'paid'
   const paid = paidAmount(o)
+  if (o.refunds?.length && paid <= 0) return 'refunded'
   // ลด 100% = ยอดเป็น 0 แต่ถือว่าชำระแล้ว
   if ((o.discount || o.packageSale || o.voucherSale) && orderTotal(o) === 0) return 'paid'
   if (paid <= 0) return 'unpaid'

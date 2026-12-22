@@ -281,7 +281,20 @@ export interface Payment {
   method: PayMethod
   /** ช่องทางย่อยที่เลือก (PayChannel.id) — ว่าง = ไม่ได้ระบุ */
   channelId?: string
+  /** ติดลบ = คืนเงิน */
   amount: number
+  at: number
+}
+
+/** การคืนเงินทั้งออเดอร์หนึ่งครั้ง (จาก server) */
+export interface Refund {
+  id: string
+  /** ใบเสร็จที่ถูกยกเลิก — ไม่มี = ตอนคืนยังจ่ายไม่ครบ */
+  receiptNo?: string
+  /** ยอดที่คืน รวมทิป */
+  amount: number
+  reason: string
+  date: string
   at: number
 }
 
@@ -313,10 +326,11 @@ export interface Order {
   /** เลขใบเสร็จ — ออกเมื่อจ่ายครบ */
   receiptNo?: string
   cancelReason?: string
+  refunds?: Refund[]
 }
 
-/** in/out = กรอกเอง · order = เงินสดจากออเดอร์ (อัตโนมัติ) · tip = จ่ายทิปหมอจากลิ้นชัก (อัตโนมัติ) */
-export type CashKind = 'in' | 'out' | 'order' | 'tip'
+/** in/out = กรอกเอง · order = เงินสดจากออเดอร์ (อัตโนมัติ) · tip = จ่าย/คืนทิปหมอ (อัตโนมัติ) · refund = เงินสดคืนลูกค้า (อัตโนมัติ) */
+export type CashKind = 'in' | 'out' | 'order' | 'tip' | 'refund'
 export interface CashEntry {
   id: string
   kind: CashKind

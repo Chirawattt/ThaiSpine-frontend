@@ -44,6 +44,8 @@ interface Store {
   /** นำเงินเข้า/ออกลิ้นชัก — amount เป็นจำนวนบวกเสมอ */
   addCash: (kind: 'in' | 'out', c: NewCash) => Promise<string | null>
   closeShift: (counted: number, note: string) => Promise<string | null>
+  /** คืนเงินทั้งออเดอร์ (เจ้าของ/ผู้จัดการ) — paid = ยอดรับสุทธิรวมทิปที่หน้าจอแสดง */
+  refund: (orderId: string, paid: number, reason: string) => Promise<string | null>
   /** รอบเคลียร์ค่ามือ ใหม่สุดอยู่ท้าย */
   wageClears: WageClear[]
   clearWages: (c: Pick<WageClear, 'staffId' | 'until' | 'total' | 'keys'>) => void
@@ -557,6 +559,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setStatus: (id, status, cancelReason) => send(['orders'], 'POST', `/orders/${id}/status`, { status, cancelReason }),
     pay: (id, payments, tip, note, remaining) =>
       send(['orders', 'cashier'], 'POST', `/orders/${id}/payments`, { remaining, tip, note, payments }),
+    refund: (id, paid, reason) => send(['orders', 'cashier'], 'POST', `/orders/${id}/refund`, { paid, reason }),
     startWork: (staffId) => send(['attendance'], 'POST', '/attendance', { staffId }),
     endWork: (staffId) => send(['attendance'], 'DELETE', `/attendance/${staffId}`),
     reorderQueue: (ids) => send(['attendance'], 'PUT', '/attendance', { ids }),
