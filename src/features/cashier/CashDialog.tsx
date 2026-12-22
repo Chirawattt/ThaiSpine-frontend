@@ -30,7 +30,7 @@ export function CashDialog({ kind, onClose }: { kind: 'in' | 'out'; onClose: () 
   if (!shift) return null
   const inDrawer = drawerCash(shift)
 
-  const save = () => {
+  const save = async () => {
     const category = cat === NEW ? newCat.trim() : cat
     const satang = toSatang(amount)
     const e: typeof errors = {}
@@ -39,7 +39,8 @@ export function CashDialog({ kind, onClose }: { kind: 'in' | 'out'; onClose: () 
     else if (kind === 'out' && satang > inDrawer) e.amount = `เงินในลิ้นชักมีแค่ ฿${baht(inDrawer)}`
     setErrors(e)
     if (Object.keys(e).length) return
-    addCash(kind, { category, amount: satang, note: note.trim() })
+    const err = await addCash(kind, { category, amount: satang, note: note.trim() })
+    if (err) return void toast.error(err)
     toast.success(`${t.done} ฿${baht(satang)} แล้ว`)
     onClose()
   }

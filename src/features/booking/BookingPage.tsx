@@ -63,6 +63,7 @@ export function BookingPage() {
   const [focus, setFocus] = useState<{ key: string; step: Step }>(() => ({ key: guests[0].items[0].key, step: 'service' }))
   const [creating, setCreating] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
   const saved = useRef(false)
   const picker = useRef<HTMLElement>(null)
 
@@ -158,8 +159,9 @@ export function BookingPage() {
   const done = () => navigate(boardPath, { replace: true })
 
   const submit = (pay: boolean) => {
-    const run = () => {
-      const res = addOrder({
+    const run = async () => {
+      setSending(true)
+      const res = await addOrder({
         channelId,
         agencyRef: channel.kind === 'agency' && agencyRef.trim() ? agencyRef.trim() : undefined,
         phone: guests[0].phone.trim() || undefined,
@@ -192,6 +194,7 @@ export function BookingPage() {
           }
         }),
       })
+      setSending(false)
       if ('error' in res) return setError(res.error)
       saved.current = true
       toast.success('บันทึกการจองแล้ว')
@@ -312,8 +315,8 @@ export function BookingPage() {
           <span className="text-2xl font-bold">฿{baht(total)}</span>
           <p role="status" className={`text-sm ${error || (clash && items.every((i) => i.duration)) ? 'text-danger' : 'text-ink/60'}`}>{error || problem}</p>
         </div>
-        <Button variant="outline" size="lg" className="flex-1 sm:min-w-32 sm:flex-none" disabled={!!problem} onClick={() => submit(false)}>บันทึก</Button>
-        <Button size="lg" className="flex-1 sm:min-w-40 sm:flex-none" disabled={!!problem} onClick={() => submit(true)}>ชำระเงิน</Button>
+        <Button variant="outline" size="lg" className="flex-1 sm:min-w-32 sm:flex-none" disabled={!!problem || sending} onClick={() => submit(false)}>บันทึก</Button>
+        <Button size="lg" className="flex-1 sm:min-w-40 sm:flex-none" disabled={!!problem || sending} onClick={() => submit(true)}>ชำระเงิน</Button>
       </footer>
 
       {creating && (

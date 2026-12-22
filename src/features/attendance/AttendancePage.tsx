@@ -4,31 +4,28 @@ import { Button } from '@/components/ui/button'
 import { thaiDateLong, toISODate, todayISO } from '@/lib/format'
 import { typeName, worksOn } from '@/lib/staff'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { useStore } from '../../mock/store'
 import type { Staff } from '../../types'
 
 export function AttendancePage() {
-  const { staff, staffTypes, setStaff } = useStore()
+  const { staff, staffTypes, startWork, endWork, reorderQueue } = useStore()
   const [confirmEnd, setConfirmEnd] = useState<string | null>(null)
   const working = staff.filter((s) => s.active && s.working).sort((a, b) => a.queuePos! - b.queuePos!)
   const today = todayISO()
   // พักงาน/เลิกจ้างไม่ขึ้นในรายการ (ปรับสถานะที่ ตั้งค่า › หมอนวด)
   const off = staff.filter((s) => s.active && !s.working)
 
-  // ลำดับใน list = ลำดับคิวใหม่; คนที่ไม่อยู่ใน list = ยังไม่เข้างาน/เลิกงาน
-  const apply = (list: Staff[]) => {
-    const pos = new Map(list.map((s, i) => [s.id, i + 1]))
-    setStaff(staff.map((s) => (pos.has(s.id) ? { ...s, working: true, queuePos: pos.get(s.id)! } : { ...s, working: false, queuePos: null })))
-  }
-  const start = (s: Staff) => apply([...working, s])
+  const run = (p: Promise<string | null>) => void p.then((err) => err && toast.error(err))
+  const start = (s: Staff) => run(startWork(s.id))
   const end = (s: Staff) => {
-    apply(working.filter((w) => w.id !== s.id))
+    run(endWork(s.id))
     setConfirmEnd(null)
   }
   const move = (i: number, dir: -1 | 1) => {
-    const list = [...working]
-    ;[list[i], list[i + dir]] = [list[i + dir], list[i]]
-    apply(list)
+    const ids = working.map((s) => s.id)
+    ;[ids[i], ids[i + dir]] = [ids[i + dir], ids[i]]
+    run(reorderQueue(ids))
   }
 
   return (

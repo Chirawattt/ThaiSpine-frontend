@@ -4,6 +4,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { salesEnabled } from '../../lib/features'
 import { baht } from '../../lib/format'
 import { methodLabel } from '../../lib/labels'
 import { hoursText, isVoucher, targets, type Wallet } from '../../lib/package'
@@ -49,20 +50,22 @@ export function BillAdjust({ bill }: { bill: Bill }) {
           })}
         </div>
       )}
-      <div className="space-y-1">
-        <label htmlFor="pay-code" className="font-medium">โค้ดวอเชอร์</label>
-        <div className="flex max-w-sm gap-2">
-          <Input id="pay-code" className="uppercase" autoComplete="off" value={bill.code} onChange={(e) => bill.changeCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && bill.addCode()} aria-invalid={!!bill.codeError} />
-          <Button type="button" variant="outline" disabled={!bill.code.trim()} onClick={bill.addCode}>ใช้โค้ด</Button>
-        </div>
-        {bill.codeError && <p role="alert" className="text-danger">{bill.codeError}</p>}
-        {bill.entered.map((v) => (
-          <div key={v.id} className="flex max-w-sm items-center justify-between gap-2">
-            <span>{v.code} · {v.name}</span>
-            <Button type="button" variant="ghost" size="icon" className="text-ink/50 hover:text-danger" aria-label={`เอาโค้ด ${v.code} ออก`} onClick={() => bill.removeCode(v.id)}><X /></Button>
+      {salesEnabled && (
+        <div className="space-y-1">
+          <label htmlFor="pay-code" className="font-medium">โค้ดวอเชอร์</label>
+          <div className="flex max-w-sm gap-2">
+            <Input id="pay-code" className="uppercase" autoComplete="off" value={bill.code} onChange={(e) => bill.changeCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && bill.addCode()} aria-invalid={!!bill.codeError} />
+            <Button type="button" variant="outline" disabled={!bill.code.trim()} onClick={bill.addCode}>ใช้โค้ด</Button>
           </div>
-        ))}
-      </div>
+          {bill.codeError && <p role="alert" className="text-danger">{bill.codeError}</p>}
+          {bill.entered.map((v) => (
+            <div key={v.id} className="flex max-w-sm items-center justify-between gap-2">
+              <span>{v.code} · {v.name}</span>
+              <Button type="button" variant="ghost" size="icon" className="text-ink/50 hover:text-danger" aria-label={`เอาโค้ด ${v.code} ออก`} onClick={() => bill.removeCode(v.id)}><X /></Button>
+            </div>
+          ))}
+        </div>
+      )}
       {order.guests.length > 0 && (
         <div className="space-y-1">
           <label htmlFor="pay-tip" className="block font-medium">ทิปหมอ (บาท)</label>

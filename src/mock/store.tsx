@@ -1,16 +1,14 @@
-// ข้อมูลหลัก ลูกค้า และผู้ใช้มาจาก API · ออเดอร์ เข้างาน และแคชเชียร์ยังอยู่ในหน่วยความจำ (รีเฟรชแล้วหาย) — shortcut: ย้ายขึ้น API ในเฟส 1 ช่วง B และ C
+// ข้อมูลหลัก ลูกค้า ผู้ใช้ ออเดอร์ การเข้างาน การชำระเงินและกะแคชเชียร์มาจาก API · โปรโมชั่น แพ็กเกจ วอเชอร์ ขายสินค้า และเคลียร์ค่ามือยังอยู่ในหน่วยความจำ — shortcut: ย้ายขึ้น API ในเฟสถัดไป
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError, errorText } from '../lib/api'
-import { busySpans, overlaps } from '../lib/booking'
-import { addDays, canEditAddons, DAY_END, DAY_START, hhmm, nowMinutes, orderTotal, paidAmount, todayISO } from '../lib/format'
+import { addDays, nowMinutes, orderTotal, paidAmount, todayISO } from '../lib/format'
 import { drawerCash } from '../lib/cashier'
 import { promoAmount, promoLive } from '../lib/promotion'
 import { samePhone } from '../lib/customer'
-import { bedLive, kindName } from '../lib/room'
+import { bedLive } from '../lib/room'
 import { canDo, worksOn } from '../lib/staff'
 import { isVoucher, issueVouchers, percentOff, redeem, walletLive, type RedeemPick } from '../lib/package'
-import { payBlock } from '../lib/payment'
 import { userErrors, userGuard } from '../lib/user'
 import type { User, AppSettings, Channel, PayChannel, ReceiptSettings, Bed, CustomerOption, OptionKind, CommissionRules, Floor, Room, CashEntry, Customer, Item, ItemAddon, Addon, Order, Payment, PackagePlan, Product, ProductGroup, Promotion, Service, ServiceGroup, Shift, Shop, Staff, StaffType, VoucherCampaign, WageClear, CustomerPackage, Voucher, Redemption } from '../types'
 import * as mock from './data'
@@ -44,8 +42,8 @@ interface Store {
   lastClose: number
   cashCategories: { in: string[]; out: string[] }
   /** นำเงินเข้า/ออกลิ้นชัก — amount เป็นจำนวนบวกเสมอ */
-  addCash: (kind: 'in' | 'out', c: NewCash) => void
-  closeShift: (counted: number, note: string) => void
+  addCash: (kind: 'in' | 'out', c: NewCash) => Promise<string | null>
+  closeShift: (counted: number, note: string) => Promise<string | null>
   /** รอบเคลียร์ค่ามือ ใหม่สุดอยู่ท้าย */
   wageClears: WageClear[]
   clearWages: (c: Pick<WageClear, 'staffId' | 'until' | 'total' | 'keys'>) => void
@@ -95,10 +93,14 @@ interface Store {
   deleteProductGroup: (id: string) => string | null
   shiftPrompt: (() => void) | null
   /** คืนข้อความเหตุผลถ้าหมอในออเดอร์รับไม่ได้ (พักงาน/ทำบริการนี้ไม่ได้) */
-  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => { id: string } | { error: string }
-  updateOrder: (id: string, patch: Partial<Order>) => void
-  pay: (id: string, payments: NewPayment[], tip: number, use?: WalletUse, note?: string) => string | null
-  setStaff: (s: Staff[]) => void
+  addOrder: (o: Omit<Order, 'id' | 'orderNo'>) => Promise<{ id: string } | { error: string }>
+  setStatus: (id: string, status: Order['status'], cancelReason?: string) => Promise<string | null>
+  /** remaining = ยอดค้าง (ไม่รวมทิป) ที่หน้าจอแสดง — server ปฏิเสธถ้าไม่ตรง กันรับเงินซ้ำ */
+  pay: (id: string, payments: NewPayment[], tip: number, note: string, remaining: number) => Promise<string | null>
+  startWork: (staffId: string) => Promise<string | null>
+  endWork: (staffId: string) => Promise<string | null>
+  /** ลำดับคิวใหม่ของคนที่เข้างานอยู่ */
+  reorderQueue: (ids: string[]) => Promise<string | null>
   /** ผู้มีสิทธิ์เข้าใช้ระบบ (รวมที่พักงาน) — จาก API */
   users: User[]
   /** '' = ยังไม่ล็อกอิน · null = กำลังถาม server */
@@ -151,22 +153,22 @@ interface Store {
   /** ทำ fn ถ้ากะเปิดอยู่ ไม่งั้นเปิดหน้าต่างเปิดกะก่อน แล้วค่อยทำ */
   withShift: (fn: () => void) => void
   cancelShiftPrompt: () => void
-  isFree: (kind: 'staffId' | 'bedId', id: string, date: string, start: number, end: number, ignoreItemId?: string) => boolean
   /** แถวหมอบนตารางคิววันนั้น: วันนี้ = คนที่เข้างาน เรียงตามคิว · วันอื่น = หมอที่วันนั้นเป็นวันทำงาน + หมอที่มีคิวอยู่แล้ว (คิวไม่หาย) */
   staffOnDate: (date: string) => Staff[]
   /** หมอที่เลือกให้รับบริการนี้ได้ตอนจอง/ย้าย: อยู่ในตารางวันนั้น + ทำบริการนี้ได้ (keepId = หมอที่เลือกอยู่ ไม่ตัดทิ้ง) */
   staffFor: (date: string, serviceId: string, keepId?: string | null) => Staff[]
   /** ย้ายเวลา/หมอ/เตียงของรายการ — คืนข้อความเหตุผลถ้าย้ายไม่ได้ */
-  moveItem: (orderId: string, itemId: string, patch: MovePatch) => string | null
+  moveItem: (orderId: string, itemId: string, patch: MovePatch) => Promise<string | null>
   /** แก้บริการเสริมของรายการ — ทำได้ก่อนรับเงินก้อนแรก (canEditAddons) */
-  setItemAddons: (orderId: string, itemId: string, addons: ItemAddon[]) => string | null
+  setItemAddons: (orderId: string, itemId: string, addons: ItemAddon[]) => Promise<string | null>
 }
 
 const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([])
-  const [staff, setStaff] = useState<Staff[]>([])
+  const [staffList, setStaff] = useState<Staff[]>([])
+  const [queue, setQueue] = useState<string[]>([])
   const [staffTypes, setStaffTypes] = useState<StaffType[]>([])
   const [floors, setFloors] = useState<Floor[]>([])
   const [nationalities, setNationalities] = useState<CustomerOption[]>([])
@@ -181,7 +183,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [shift, setShift] = useState<Shift | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
-  const [cashCategories, setCashCategories] = useState({ in: ['นำเงินเข้า'], out: ['นำเงินออก', 'ซื้อของเข้าร้าน', 'ค่าไฟ'] })
+  const [lastClose, setLastClose] = useState(0)
   const [wageClears, setWageClears] = useState<WageClear[]>([])
   const [settings, setSettings] = useState(mock.defaultSettings)
   const [shop, setShop] = useState(mock.defaultShop)
@@ -199,8 +201,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [shiftPrompt, setShiftPrompt] = useState<(() => void) | null>(null)
 
   const walkinId = channels.find((c) => c.kind === 'walkin')?.id ?? ''
+  // เข้างาน/ลำดับคิวของวันนี้มาจาก server แยกจากข้อมูลหมอ
+  const staff = staffList.map((s) => ({ ...s, working: queue.includes(s.id), queuePos: queue.includes(s.id) ? queue.indexOf(s.id) + 1 : null }))
 
   // ออเดอร์ขาย (ไม่มีคิว) ที่รับเงินแล้ว + เงินสดเข้าลิ้นชัก
+  // shortcut: ยังอยู่ในหน่วยความจำ (หน้าขายปิดอยู่) — ต้องย้ายขึ้น API ก่อนเปิด salesEnabled
   const createSale = (extra: Partial<Order>, payments: NewPayment[], category: string) => {
     const date = todayISO()
     const at = nowMinutes()
@@ -217,33 +222,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ปิดแคมเปญ = โค้ดของแคมเปญนั้นใช้ไม่ได้
   const activeVouchers = () => vouchers.filter((v) => voucherCampaigns.find((c) => c.id === v.campaignId)?.active)
-
-  /** หมอคนนี้รับบริการนี้ไม่ได้เพราะอะไร (พักงาน/ไม่ถนัด) — ว่าง = รับได้ */
-  const staffBlock = (staffId: string, serviceId: string) => {
-    const s = staff.find((x) => x.id === staffId)
-    if (!s) return 'ไม่พบหมอนวด'
-    if (!s.active) return `${s.nickname} พักงานหรือเลิกจ้างแล้ว`
-    if (!canDo(s, serviceId)) return `${s.nickname} ทำบริการ ${services.find((x) => x.id === serviceId)?.name ?? ''} ไม่ได้`
-    return ''
-  }
-
-  /** เตียงนี้ใช้กับบริการนี้ไม่ได้เพราะอะไร (ปิดใช้งาน/ชนิดไม่ตรง) — ว่าง = ได้ */
-  const bedBlock = (bedId: string, serviceId: string) => {
-    const b = beds.find((x) => x.id === bedId)
-    if (!b) return 'ไม่พบเตียง'
-    if (!bedLive(b, rooms, floors)) return `${kindName(b.kind)} ${b.name} ปิดใช้งานอยู่`
-    const svc = services.find((x) => x.id === serviceId)
-    if (svc && !svc.bedKinds.includes(b.kind)) return `${svc.name} ใช้${kindName(b.kind)} ${b.name} ไม่ได้`
-    return ''
-  }
-
-  /** คิวล่วงหน้า (จอง/กำลังนวด ตั้งแต่วันนี้) ที่ใช้เตียงในรายการนี้ */
-  const upcomingOnBeds = (bedIds: string[]) => {
-    const today = todayISO()
-    return orders.filter((o) => o.date >= today && (o.status === 'booked' || o.status === 'in_service')).flatMap((o) => o.guests.flatMap((g) => g.items)).filter((i) => i.bedId && bedIds.includes(i.bedId))
-  }
-  const bedsOfRoom = (roomId: string) => beds.filter((b) => b.roomId === roomId).map((b) => b.id)
-  const bedsOfFloor = (floorId: string) => rooms.filter((r) => r.floorId === floorId).flatMap((r) => bedsOfRoom(r.id))
 
   /** ตรวจซ้ำฝั่ง store ว่าใช้แพ็กเกจ/โค้ด/ส่วนลดนี้กับบิลนี้ได้จริง */
   const applyUse = (order: Order, use: WalletUse) => {
@@ -275,6 +253,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // โหลดจาก server ทีละชุด — บันทึกแล้วโหลดชุดที่เกี่ยวใหม่ หน้าจอจึงตรงกับฐานข้อมูลเสมอ
   const into = <T,>(path: string, set: (v: T) => void) => () => api<T>('GET', path).then(set)
+  // ออเดอร์/คิวถูกถามซ้ำทุกไม่กี่วินาที: คำตอบที่ถามก่อนแต่มาถึงทีหลังต้องไม่ทับของใหม่
+  const asked = useRef(0)
+  const shown = useRef({ orders: 0, today: 0, attendance: 0, cashier: 0 })
+  // orders = โหลดทั้งหมด, today = เฉพาะวันนี้เป็นต้นไป: รอบ today ที่เสร็จก่อนต้องไม่ทำให้รอบเต็มถูกทิ้ง (ออเดอร์เก่าจะค้าง)
+  const latest = async <T,>(key: 'orders' | 'today' | 'attendance' | 'cashier', path: string, set: (v: T) => void) => {
+    const n = ++asked.current
+    const v = await api<T>('GET', path)
+    if (n > shown.current[key] && (key !== 'today' || n > shown.current.orders)) {
+      shown.current[key] = n
+      set(v)
+    }
+    return v
+  }
+  /** from = โหลดเฉพาะตั้งแต่วันนั้น ของเก่ากว่าคงไว้ */
+  const loadOrders = (from?: string) =>
+    latest<Order[]>(from ? 'today' : 'orders', from ? `/orders?from=${from}` : '/orders', (fresh) => setOrders((old) => (from ? [...old.filter((o) => o.date < from), ...fresh] : fresh)))
+  const loadQueue = () => latest<{ ids: string[] }>('attendance', '/attendance', (v) => setQueue(v.ids))
+  const loadCashier = () =>
+    latest<{ shift: Shift | null; lastClose: number }>('cashier', '/cashier', (v) => {
+      setShift(v.shift)
+      setLastClose(v.lastClose)
+    })
   const loaders = {
     users: into('/users', setUsers),
     floors: into('/floors', setFloors),
@@ -284,11 +284,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     services: into('/services', setServices),
     addons: into('/addons', setAddons),
     staffTypes: into('/staff-types', setStaffTypes),
-    // working/queuePos ยังไม่อยู่บน server (หน้าเข้างาน เฟส 1 ช่วง B) จึงคงค่าในเครื่องไว้
-    staff: into('/staff', (list: Staff[]) => setStaff((old) => list.map((s) => {
-      const o = old.find((x) => x.id === s.id)
-      return { ...s, working: o?.working ?? false, queuePos: o?.queuePos ?? null }
-    }))),
+    staff: into('/staff', setStaff),
+    attendance: loadQueue,
+    orders: () => loadOrders(),
+    cashier: loadCashier,
+    shifts: into('/cashier/shifts', setShifts),
     commission: into('/commission', setCommissionRules),
     channels: into('/channels', setChannels),
     payChannels: into('/pay-channels', setPayChannels),
@@ -314,6 +314,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // ถามครั้งเดียวตอนเปิดแอป
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // เห็นสิ่งที่เครื่องอื่นทำ: ถามใหม่ทุก 5 วินาทีและตอนกลับมาที่หน้าต่าง
+  const poll = useRef(() => {})
+  useEffect(() => {
+    poll.current = () => {
+      if (document.hidden) return
+      Promise.all([loadOrders(todayISO()), loadQueue(), loadCashier()])
+        .then(([fresh, , cashier]) => {
+          // กะเปลี่ยน (เครื่องอื่นเปิด/ปิด) → โหลดประวัติกะใหม่
+          if (cashier.shift?.no !== shift?.no) void reload(['shifts']).catch(() => {})
+          // ออเดอร์อ้างของที่เครื่องนี้ยังไม่มี (เพิ่งตั้งจากเครื่องอื่น) → โหลดข้อมูลหลักใหม่
+          const has = (list: { id: string }[], id: string | null) => !id || list.some((x) => x.id === id)
+          const unknown = fresh.some((o) => !has(channels, o.channelId) || o.guests.some((g) => g.items.some((i) => !has(services, i.serviceId) || !has(staffList, i.staffId) || !has(beds, i.bedId))))
+          if (unknown) return reload(['serviceGroups', 'services', 'staff', 'floors', 'rooms', 'beds', 'channels', 'customers'])
+        })
+        // ต่อไม่ติดชั่วคราวไม่ต้องเตือน รอบถัดไปลองใหม่ · session หมดอายุ → หน้าล็อกอิน
+        .catch((e) => {
+          if (e instanceof ApiError && e.status === 401) setCurrentUserId('')
+        })
+    }
+  })
+  useEffect(() => {
+    if (!currentUserId) return
+    const tick = () => poll.current()
+    const timer = setInterval(tick, 5000)
+    window.addEventListener('focus', tick)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', tick)
+    }
+  }, [currentUserId])
 
   /** เรียก API แก้ข้อมูลแล้วโหลดชุดที่เกี่ยวใหม่ — คืนข้อความเหตุผลถ้าไม่สำเร็จ */
   const change = async (keys: Key[], call: () => Promise<unknown>) => {
@@ -347,6 +378,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const optionPath = { nationality: '/nationalities', occupation: '/occupations' } as const
   const optionKey = { nationality: 'nationalities', occupation: 'occupations' } as const
 
+  const categoriesOf = (kind: 'in' | 'out', base: string[]) => [
+    ...new Set([...base, ...[...shifts, ...(shift ? [shift] : [])].flatMap((x) => x.entries.filter((e) => e.kind === kind).map((e) => e.category))]),
+  ]
+  // กดยืนยันเปิดกะสองครั้ง ต้องไม่ทำงานที่ค้างไว้ (เช่นบันทึกการจอง) สองรอบ
+  const opening = useRef(false)
+
   const store: Store = {
     orders,
     staff,
@@ -367,18 +404,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addCustomerNote: (id, text) => send(['customers'], 'POST', `/customers/${id}/notes`, { text }),
     shift,
     shifts,
-    lastClose: shifts.at(-1)?.closeCounted ?? 0,
-    cashCategories,
-    addCash: (kind, c) => {
-      const entry: CashEntry = { id: `e${Date.now()}`, kind, category: c.category, amount: kind === 'in' ? c.amount : -c.amount, note: c.note, at: nowMinutes() }
-      setShift((s) => (s ? { ...s, entries: [...s.entries, entry] } : s))
-      setCashCategories((all) => (all[kind].includes(c.category) ? all : { ...all, [kind]: [...all[kind], c.category] }))
+    lastClose,
+    // หมวดหมู่ = ค่าเริ่มต้น + ที่เคยพิมพ์ไว้ในรายการเงินสด
+    cashCategories: {
+      in: categoriesOf('in', ['นำเงินเข้า']),
+      out: categoriesOf('out', ['นำเงินออก', 'ซื้อของเข้าร้าน', 'ค่าไฟ']),
     },
-    closeShift: (counted, note) => {
-      if (!shift) return
-      const closed: Shift = { ...shift, closedAt: nowMinutes(), closeExpected: drawerCash(shift), closeCounted: counted, closeNote: note }
-      setShifts((all) => [...all, closed])
-      setShift(null)
+    addCash: (kind, c) => send(['cashier'], 'POST', '/cashier/entries', { kind, ...c }),
+    closeShift: async (counted, note) => {
+      if (!shift) return null
+      // expected = ยอดที่หน้าจอแสดงอยู่ ถ้าในฐานไม่ตรง server ให้ตรวจใหม่
+      return send(['cashier', 'shifts'], 'POST', '/cashier/close', { no: shift.no, expected: drawerCash(shift), counted, note })
     },
     wageClears,
     clearWages: (c) => setWageClears((all) => [...all, { ...c, id: `w${Date.now()}`, date: todayISO(), at: nowMinutes() }]),
@@ -390,17 +426,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveShop: (v) => send(['shop'], 'PUT', '/shop', v),
     serviceGroups,
     services,
-    saveService: async (sv) => {
-      const old = services.find((x) => x.id === sv.id)
-      // ระยะเวลาที่ออเดอร์เคยใช้ ลบไม่ได้ ไม่งั้นค่ามือ/ราคาย้อนหลังเพี้ยน
-      const lost = old?.variants.find((v) => !sv.variants.some((n) => n.duration === v.duration) && orders.some((o) => o.guests.some((g) => g.items.some((i) => i.serviceId === sv.id && i.duration === v.duration))))
-      if (lost) return `ลบช่วง ${lost.duration} นาทีไม่ได้ เพราะมีออเดอร์ใช้อยู่ — ปิดใช้งานบริการแทนได้`
-      return save(['services'], '/services', services, sv)
-    },
-    deleteService: async (id) => {
-      if (orders.some((o) => o.guests.some((g) => g.items.some((i) => i.serviceId === id)))) return 'มีออเดอร์ใช้บริการนี้แล้ว ลบไม่ได้ — ปิดใช้งานแทน'
-      return send(['services', 'staff', 'commission'], 'DELETE', `/services/${id}`)
-    },
+    saveService: (sv) => save(['services'], '/services', services, sv),
+    deleteService: (id) => send(['services', 'staff', 'commission'], 'DELETE', `/services/${id}`),
     moveService: async (id, dir) => {
       const g = services.find((x) => x.id === id)?.groupId
       const ids = services.filter((x) => x.groupId === g).map((x) => x.id)
@@ -522,54 +549,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return reorder(['serviceGroups'], '/service-groups/order', next)
     },
     shiftPrompt,
-    addOrder: (o) => {
-      for (const i of o.guests.flatMap((g) => g.items)) {
-        const err = (i.staffId && staffBlock(i.staffId, i.serviceId)) || (i.bedId && bedBlock(i.bedId, i.serviceId))
-        if (err) return { error: err }
-      }
-      const id = `o${Date.now()}`
-      setOrders((all) => {
-        const n = all.filter((x) => x.date === o.date).length + 1
-        return [...all, { ...o, id, orderNo: mock.orderNoFor(o.date, n) }]
-      })
-      return { id }
+    addOrder: async (o) => {
+      let id = ''
+      const error = await change(['orders'], async () => ({ id } = await api<Order>('POST', '/orders', o)))
+      return error ? { error } : { id }
     },
-    updateOrder: (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...patch } : o))),
-    pay: (id, payments, tip, use = {}, note) => {
-      const order = orders.find((o) => o.id === id)
-      const blocked = payBlock(order)
-      if (!order || blocked) return blocked
-      const applied = applyUse(order, use)
-      if ('error' in applied) return applied.error!
-      const { used, discount } = applied
-      payments = payments.filter((p) => p.amount > 0)
-      // ตั้งค่า "เวลาชำระ": booking = ไม่เกินเวลาเริ่มบริการแรกของออเดอร์
-      const firstStart = Math.min(...order.guests.flatMap((g) => g.items.map((i) => i.start)))
-      const at = settings.paymentTime === 'booking' ? Math.min(nowMinutes(), firstStart) : nowMinutes()
-      consume(used, discount)
-      setOrders((all) =>
-        all.map((o) =>
-          o.id === id
-            ? { ...o, tip: o.tip + tip, soldAt: payments.length ? o.soldAt : at, payNote: [o.payNote, note?.trim()].filter(Boolean).join(' · ') || undefined, discount: discount ?? o.discount, redemptions: used.length ? [...(o.redemptions ?? []), ...used] : o.redemptions, payments: [...o.payments, ...payments.map((p, i) => ({ ...p, id: `p${Date.now()}${i}`, at }))] }
-            : o,
-        ),
-      )
-      // เงินสดเข้าลิ้นชัก, ทิปจ่ายหมอออกจากลิ้นชักทันที (architecture 5.12)
-      const cashIn = payments.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0)
-      const orderNo = order.orderNo
-      const auto: CashEntry[] = []
-      if (cashIn > 0) auto.push({ id: `e${Date.now()}a`, kind: 'order', category: 'บริการ', amount: cashIn, note: `#${orderNo}`, at })
-      if (tip > 0) auto.push({ id: `e${Date.now()}b`, kind: 'tip', category: 'ทิปหมอ', amount: -tip, note: `ทิป #${orderNo}`, at })
-      setShift((s) => (s ? { ...s, entries: [...s.entries, ...auto] } : s))
-      return null
-    },
-    setStaff,
-    openShift: (counted, note) => {
-      const date = todayISO()
-      const n = shifts.filter((s) => s.date === date).length + 1
-      setShift({ no: `${date.replaceAll('-', '')}-${n}`, date, openedAt: nowMinutes(), counted, openNote: note, entries: [] })
-      shiftPrompt?.()
+    setStatus: (id, status, cancelReason) => send(['orders'], 'POST', `/orders/${id}/status`, { status, cancelReason }),
+    pay: (id, payments, tip, note, remaining) =>
+      send(['orders', 'cashier'], 'POST', `/orders/${id}/payments`, { remaining, tip, note, payments }),
+    startWork: (staffId) => send(['attendance'], 'POST', '/attendance', { staffId }),
+    endWork: (staffId) => send(['attendance'], 'DELETE', `/attendance/${staffId}`),
+    reorderQueue: (ids) => send(['attendance'], 'PUT', '/attendance', { ids }),
+    openShift: async (counted, note) => {
+      if (opening.current) return
+      opening.current = true
+      const error = await send(['cashier'], 'POST', '/cashier/open', { counted, note })
+      opening.current = false
       setShiftPrompt(null)
+      if (error) toast.error(error)
+      else shiftPrompt?.()
     },
     withShift: (fn) => (shift ? fn() : setShiftPrompt(() => fn)),
     cancelShiftPrompt: () => setShiftPrompt(null),
@@ -619,16 +617,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     channels,
     saveChannel: (c) => save(['channels'], '/channels', channels, c),
-    deleteChannel: async (id) => {
-      if (orders.some((o) => o.channelId === id)) return `“${channels.find((x) => x.id === id)?.name}” มีออเดอร์ใช้อยู่แล้ว ลบไม่ได้ — ปิดใช้งานแทน`
-      return send(['channels'], 'DELETE', `/channels/${id}`)
-    },
+    deleteChannel: (id) => send(['channels'], 'DELETE', `/channels/${id}`),
     payChannels,
     savePayChannel: (p) => save(['payChannels'], '/pay-channels', payChannels, p),
-    deletePayChannel: async (id) => {
-      if (orders.some((o) => o.payments.some((y) => y.channelId === id))) return `“${payChannels.find((x) => x.id === id)?.name}” มีรายการชำระเงินใช้อยู่แล้ว ลบไม่ได้ — ปิดใช้งานแทน`
-      return send(['payChannels'], 'DELETE', `/pay-channels/${id}`)
-    },
+    deletePayChannel: (id) => send(['payChannels'], 'DELETE', `/pay-channels/${id}`),
     nationalities,
     occupations,
     // ลูกค้าเก็บอ้างอิงด้วย id บน server — เปลี่ยนชื่อแล้วโหลดลูกค้าใหม่ด้วย
@@ -645,107 +637,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const kinds = services.find((s) => s.id === serviceId)?.bedKinds
       return beds.filter((b) => b.id === keepId || (bedLive(b, rooms, floors) && (!kinds || kinds.includes(b.kind))))
     },
-    saveFloor: async (f) => {
-      const old = floors.find((x) => x.id === f.id)
-      if (old?.active && !f.active) {
-        const n = upcomingOnBeds(bedsOfFloor(f.id)).length
-        if (n) return `ยังมีคิวล่วงหน้า ${n} รายการที่ใช้เตียงใน${f.name} ย้ายหรือยกเลิกก่อน`
-      }
-      return save(['floors'], '/floors', floors, f)
-    },
+    saveFloor: (f) => save(['floors'], '/floors', floors, f),
     deleteFloor: (id) => send(['floors'], 'DELETE', `/floors/${id}`),
-    saveRoom: async (r) => {
-      const old = rooms.find((x) => x.id === r.id)
-      // ปิดห้อง หรือย้ายห้องไปชั้นที่ปิดอยู่ — เตียงที่ใช้ได้อยู่จะใช้ไม่ได้ ต้องไม่มีคิวล่วงหน้าค้าง
-      const after = old ? rooms.map((x) => (x.id === r.id ? r : x)) : [...rooms, r]
-      const lost = beds.filter((b) => b.roomId === r.id && bedLive(b, rooms, floors) && !bedLive(b, after, floors)).map((b) => b.id)
-      const n = upcomingOnBeds(lost).length
-      if (n) return `ยังมีคิวล่วงหน้า ${n} รายการที่ใช้เตียงใน${r.name} ย้ายหรือยกเลิกก่อน`
-      return save(['rooms'], '/rooms', rooms, r)
-    },
+    saveRoom: (r) => save(['rooms'], '/rooms', rooms, r),
     deleteRoom: (id) => send(['rooms'], 'DELETE', `/rooms/${id}`),
-    saveBed: async (b) => {
-      const old = beds.find((x) => x.id === b.id)
-      const upcoming = upcomingOnBeds([b.id])
-      // ปิดเตียง หรือย้ายไปห้องที่ปิดอยู่ — ใช้ไม่ได้แล้ว ต้องไม่มีคิวล่วงหน้าค้าง
-      if (old && bedLive(old, rooms, floors) && !bedLive(b, rooms, floors) && upcoming.length) return `${b.name} ยังมีคิวล่วงหน้า ${upcoming.length} รายการ ย้ายหรือยกเลิกก่อน`
-      if (old && old.kind !== b.kind) {
-        const bad = upcoming.find((i) => !services.find((s) => s.id === i.serviceId)?.bedKinds.includes(b.kind))
-        if (bad) return `เปลี่ยนเป็น${kindName(b.kind)}ไม่ได้ เพราะยังมีคิวล่วงหน้าที่บริการนั้นใช้${kindName(b.kind)}ไม่ได้`
-      }
-      return save(['beds'], '/beds', beds, b)
-    },
-    deleteBed: async (id) => {
-      if (orders.some((o) => o.guests.some((g) => g.items.some((i) => i.bedId === id)))) return `${beds.find((x) => x.id === id)?.name} เคยมีออเดอร์แล้ว ลบไม่ได้ — ปิดใช้งานแทน`
-      return send(['beds'], 'DELETE', `/beds/${id}`)
-    },
+    saveBed: (b) => save(['beds'], '/beds', beds, b),
+    deleteBed: (id) => send(['beds'], 'DELETE', `/beds/${id}`),
     staffTypes,
     commissionRules,
     saveCommission: (rules, base) => send(['commission', 'services'], 'PUT', '/commission', { ...rules, base }),
-    saveStaff: async (s) => {
-      const old = staff.find((x) => x.id === s.id)
-      const today = todayISO()
-      const upcoming = orders.filter((o) => o.date >= today && (o.status === 'booked' || o.status === 'in_service')).flatMap((o) => o.guests.flatMap((g) => g.items)).filter((i) => i.staffId === s.id)
-      if (old?.active && !s.active) {
-        if (old.working) return `${s.nickname} กำลังเข้างานอยู่ เลิกงานที่หน้าเข้างานก่อน`
-        if (upcoming.length) return `${s.nickname} ยังมีคิวล่วงหน้า ${upcoming.length} รายการ ย้ายหรือยกเลิกก่อน`
-      }
-      if (s.serviceIds) {
-        const lost = upcoming.find((i) => !s.serviceIds!.includes(i.serviceId))
-        if (lost) return `${s.nickname} ยังมีคิวบริการที่ตัดออก (${services.find((x) => x.id === lost.serviceId)?.name ?? lost.serviceId}) ย้ายคิวก่อน`
-      }
-      return save(['staff'], '/staff', staff, s)
-    },
+    saveStaff: (s) => save(['staff'], '/staff', staffList, s),
     deleteStaff: async (id) => {
-      const s = staff.find((x) => x.id === id)
-      if (!s) return null
-      if (s.working) return `${s.nickname} กำลังเข้างานอยู่ เลิกงานก่อน`
-      if (orders.some((o) => o.guests.some((g) => g.items.some((i) => i.staffId === id))) || wageClears.some((c) => c.staffId === id))
-        return `${s.nickname} มีประวัติงานหรือค่ามือแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน`
+      // การเคลียร์ค่ามือยังอยู่ในหน่วยความจำ (เฟส 2) จึงตรวจที่นี่
+      if (wageClears.some((c) => c.staffId === id)) return `${staff.find((s) => s.id === id)?.nickname} มีประวัติค่ามือแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน`
       return send(['staff', 'commission'], 'DELETE', `/staff/${id}`)
     },
     saveStaffType: (t) => save(['staffTypes'], '/staff-types', staffTypes, t),
     deleteStaffType: (id) => send(['staffTypes', 'commission'], 'DELETE', `/staff-types/${id}`),
-    isFree: (kind, id, date, start, end, ignoreItemId) => !overlaps(busySpans(orders, kind, id, date, ignoreItemId), start, end),
-    setItemAddons: (orderId, itemId, next) => {
-      const order = orders.find((o) => o.id === orderId)
-      if (!order?.guests.some((g) => g.items.some((i) => i.id === itemId))) return 'ไม่พบรายการนี้'
-      if (!canEditAddons(order)) return 'ออเดอร์นี้แก้บริการเสริมไม่ได้แล้ว'
-      setOrders((all) => all.map((o) => (o.id !== orderId ? o : { ...o, guests: o.guests.map((g) => ({ ...g, items: g.items.map((i) => (i.id === itemId ? { ...i, addons: next.length ? next : undefined } : i)) })) })))
-      return null
-    },
-    moveItem: (orderId, itemId, patch) => {
-      const order = orders.find((o) => o.id === orderId)
-      const item = order?.guests.flatMap((g) => g.items).find((i) => i.id === itemId)
-      if (!order || !item) return 'ไม่พบรายการนี้'
-      const today = todayISO()
-      if (order.date < today) return 'คิวของวันที่ผ่านมาแล้วย้ายไม่ได้'
+    setItemAddons: (orderId, itemId, addons) => send(['orders'], 'PUT', `/orders/${orderId}/items/${itemId}/addons`, { addons }),
+    moveItem: async (orderId, itemId, patch) => {
+      const item = orders.find((o) => o.id === orderId)?.guests.flatMap((g) => g.items).find((i) => i.id === itemId)
+      if (!item) return 'ไม่พบรายการนี้'
       const next = { ...item, ...patch }
-      const end = next.start + next.duration
-      const range = `${hhmm(next.start)} - ${hhmm(end)}`
-      if (next.start < DAY_START || end > DAY_END) return `ช่วง ${range} อยู่นอกเวลาเปิดร้าน`
-      if (next.staffId) {
-        const s = staff.find((x) => x.id === next.staffId)!
-        // ไม่เปลี่ยนหมอ (แค่ย้ายเวลา) ไม่ตรวจซ้ำ — คิวเดิมของหมอที่ถูกตัดสิทธิ์ทีหลังยังย้ายเวลาได้
-        const err = next.staffId !== item.staffId && staffBlock(s.id, next.serviceId)
-        if (err) return err
-        if (order.date === today && !s.working) return `${s.nickname} ยังไม่เข้างาน`
-        if (!store.isFree('staffId', s.id, order.date, next.start, end, item.id)) return `${s.nickname} มีคิวอื่นช่วง ${range}`
-      }
-      if (next.bedId) {
-        const bed = beds.find((b) => b.id === next.bedId)!
-        // ไม่เปลี่ยนเตียง (แค่ย้ายเวลา) ไม่ตรวจว่าปิดใช้งานซ้ำ — คิวเดิมบนเตียงที่ถูกปิดทีหลังยังย้ายเวลาได้
-        const err = next.bedId !== item.bedId ? bedBlock(bed.id, next.serviceId) : ''
-        if (err) return err
-        if (!services.find((x) => x.id === next.serviceId)!.bedKinds.includes(bed.kind)) return `${services.find((x) => x.id === next.serviceId)!.name} ใช้${kindName(bed.kind)} ${bed.name} ไม่ได้`
-        if (!store.isFree('bedId', bed.id, order.date, next.start, end, item.id)) return `${kindName(bed.kind)} ${bed.name} ไม่ว่างช่วง ${range}`
-      }
-      // เปลี่ยนหมอแล้ว "ลูกค้าขอ" ไม่ใช่หมอคนเดิมอีกต่อไป
-      if (patch.staffId !== undefined && patch.staffId !== item.staffId && patch.isRequest === undefined) next.isRequest = false
-      setOrders((all) =>
-        all.map((o) => (o.id !== orderId ? o : { ...o, guests: o.guests.map((g) => ({ ...g, items: g.items.map((i) => (i.id === itemId ? next : i)) })) })),
-      )
-      return null
+      // ไม่ส่ง isRequest = server ตัดสิน (เปลี่ยนหมอแล้ว "ลูกค้าขอ" หลุด)
+      return send(['orders'], 'PUT', `/orders/${orderId}/items/${itemId}`, { start: next.start, staffId: next.staffId, bedId: next.bedId, isRequest: patch.isRequest })
     },
   }
 

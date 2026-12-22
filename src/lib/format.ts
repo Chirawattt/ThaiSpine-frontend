@@ -56,6 +56,8 @@ export const isSaleOnly = (o: Order) => o.guests.length === 0
 export const paidAmount = (o: Order) => o.payments.reduce((s, p) => s + p.amount, 0) - o.tip + redeemedTotal(o)
 
 export function paymentStatus(o: Order): PaymentStatus {
+  // server ออกเลขใบเสร็จเมื่อจ่ายครบ (รวมบิลยอด 0)
+  if (o.receiptNo) return 'paid'
   const paid = paidAmount(o)
   // ลด 100% = ยอดเป็น 0 แต่ถือว่าชำระแล้ว
   if ((o.discount || o.packageSale || o.voucherSale) && orderTotal(o) === 0) return 'paid'

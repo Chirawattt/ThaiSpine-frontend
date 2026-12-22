@@ -275,6 +275,8 @@ export interface Voucher {
 }
 
 export interface Payment {
+  /** วันที่ลงรับเงิน (จาก server) — อาจต่างจากวันนัด */
+  date?: string
   id: string
   method: PayMethod
   /** ช่องทางย่อยที่เลือก (PayChannel.id) — ว่าง = ไม่ได้ระบุ */
@@ -308,6 +310,8 @@ export interface Order {
   note?: string
   /** หมายเหตุตอนรับเงิน */
   payNote?: string
+  /** เลขใบเสร็จ — ออกเมื่อจ่ายครบ */
+  receiptNo?: string
   cancelReason?: string
 }
 

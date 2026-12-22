@@ -16,7 +16,7 @@ import { AddonPicker } from '../booking/AddonPicker'
 import { ReceiptModal } from '../payment/ReceiptModal'
 
 export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: () => void }) {
-  const { orders, staff, beds, services, addons, channels, customers, payChannels, updateOrder, setItemAddons, withShift } = useStore()
+  const { orders, staff, beds, services, addons, channels, customers, payChannels, setStatus, setItemAddons, withShift } = useStore()
   const navigate = useNavigate()
   const [cancelling, setCancelling] = useState(false)
   const [printing, setPrinting] = useState(false)
@@ -28,7 +28,11 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
   const pay = paymentStatus(order)
   const channel = channels.find((c) => c.id === order.channelId)
   const total = orderTotal(order)
-  const set = (status: typeof order.status) => updateOrder(order.id, { status })
+  const set = async (status: typeof order.status, cancelReason?: string) => {
+    const err = await setStatus(order.id, status, cancelReason)
+    if (err) toast.error(err)
+    return !err
+  }
   const items = order.guests.flatMap((g) => g.items)
   const customerName = order.buyer?.name || order.packageSale?.customerName || order.guests.map((g) => g.name).join(', ')
   const phone = order.phone || customers.find((c) => c.id === (order.guests[0]?.customerId ?? order.buyer?.customerId))?.phone
@@ -45,6 +49,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
           <div>
             <div className="text-sm text-ink/55">ออเดอร์</div>
             <SheetTitle className="text-xl font-semibold">{order.orderNo}</SheetTitle>
+            {order.receiptNo && <div className="text-sm text-ink/55">ใบเสร็จ {order.receiptNo}</div>}
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
               <span className="rounded-full bg-wood-100 px-2 py-0.5 text-wood-800">{statusLabel[order.status]}</span>
               <span className={`rounded-full px-2 py-0.5 ${pay === 'paid' ? 'bg-leaf-100 text-leaf-600' : 'bg-honey-100 text-honey-600'}`}>{paymentLabel[pay]}</span>
@@ -94,9 +99,9 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
                       const value = Object.fromEntries(have.filter((a) => list.some((x) => x.id === a.addonId)).map((a) => [a.addonId, a.optionId]))
                       return (
                         <div className="mt-3 space-y-2 rounded-lg bg-wood-50 p-3">
-                          <AddonPicker list={list} value={value} onChange={(sel) => {
+                          <AddonPicker list={list} value={value} onChange={async (sel) => {
                             // บริการเสริมที่ถูกปิด/เอาออกจากกลุ่มภายหลัง แต่เคยเลือกไว้ → คงไว้
-                            const err = setItemAddons(order.id, i.id, [...have.filter((a) => !list.some((x) => x.id === a.addonId)), ...toItemAddons(list, sel)])
+                            const err = await setItemAddons(order.id, i.id, [...have.filter((a) => !list.some((x) => x.id === a.addonId)), ...toItemAddons(list, sel)])
                             if (err) toast.error(err)
                           }} />
                         </div>
@@ -167,7 +172,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
               </Field>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setCancelling(false)}>ไม่ยกเลิก</Button>
-                <Button variant="destructive" disabled={!reason} onClick={() => { updateOrder(order.id, { status: 'cancelled', cancelReason: reason }); onClose() }}>
+                <Button variant="destructive" disabled={!reason} onClick={async () => { if (await set('cancelled', reason)) onClose() }}>
                   ยืนยันยกเลิกออเดอร์
                 </Button>
               </div>
@@ -270,8 +275,8 @@ function MoveForm({ orderId, date, item }: { orderId: string; date: string; item
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => { setOpen(false); setError('') }}>ยกเลิก</Button>
         <Button
-          onClick={() => {
-            const err = moveItem(orderId, item.id, { start, staffId: staffId === NONE ? null : staffId, bedId: bedId === NONE ? null : bedId })
+          onClick={async () => {
+            const err = await moveItem(orderId, item.id, { start, staffId: staffId === NONE ? null : staffId, bedId: bedId === NONE ? null : bedId })
             if (err) setError(err)
             else setOpen(false)
           }}

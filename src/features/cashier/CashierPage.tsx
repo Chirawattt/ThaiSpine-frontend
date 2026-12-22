@@ -18,7 +18,8 @@ const seg = 'px-3.5 data-[state=on]:bg-wood-100 data-[state=on]:text-wood-900'
 export function CashierPage() {
   const { shift, withShift, closeShift } = useStore()
   const [tab, setTab] = useState<'now' | 'history'>('now')
-  const [closing, setClosing] = useState(false)
+  // จำว่าจะปิดกะไหน: เครื่องอื่นปิดไปก่อน หน้าต่างต้องไม่เด้งกลับมาตอนเปิดกะใหม่
+  const [closing, setClosing] = useState<string | null>(null)
 
   return (
     <div className="flex h-full flex-col">
@@ -37,7 +38,7 @@ export function CashierPage() {
                   รอบที่ {shiftRound(shift)} ของวัน · เปิด {hhmm(shift.openedAt)} น.
                   <span className="text-ink/50">(รหัส {shift.no})</span>
                 </span>
-                <Button className="bg-danger text-white hover:bg-danger/90" onClick={() => setClosing(true)}><Lock /> ปิดกะ</Button>
+                <Button className="bg-danger text-white hover:bg-danger/90" onClick={() => setClosing(shift.no)}><Lock /> ปิดกะ</Button>
               </>
             ) : (
               <Button className="bg-leaf-600 text-white hover:bg-leaf-600/90" onClick={() => withShift(() => {})}><LockOpen /> เปิดกะ</Button>
@@ -48,15 +49,17 @@ export function CashierPage() {
         {tab === 'history' ? <ShiftHistory /> : shift ? <CurrentShift /> : <NoShift />}
       </div>
 
-      {closing && shift && (
+      {shift && closing === shift.no && (
         <ShiftCountModal
           mode="close"
           expected={drawerCash(shift)}
-          onClose={() => setClosing(false)}
-          onConfirm={(counted, note) => {
-            closeShift(counted, note)
-            setClosing(false)
-            toast.success(`ปิดกะ ${shift.no} แล้ว`)
+          onClose={() => setClosing(null)}
+          onConfirm={async (counted, note) => {
+            const no = shift.no
+            const err = await closeShift(counted, note)
+            if (err) return void toast.error(err)
+            setClosing(null)
+            toast.success(`ปิดกะ ${no} แล้ว`)
           }}
         />
       )}

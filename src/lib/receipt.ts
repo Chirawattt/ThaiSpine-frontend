@@ -97,8 +97,8 @@ export function buildReceipt(o: Order, ctx: Ctx): Model {
 
   return {
     lang,
-    no: o.orderNo,
-    when: `${o.date.split('-').reverse().join('/')}${at === undefined ? '' : ` ${clock(at)}`}`,
+    no: o.receiptNo ?? o.orderNo,
+    when: `${(o.payments.at(-1)?.date ?? o.date).split('-').reverse().join('/')}${at === undefined ? '' : ` ${clock(at)}`}`,
     // บิลขายสินค้า/แพ็กเกจไม่มี guests → แสดงผู้ซื้อ
     customers: s.customerInfo === 'none' ? '' : buyer ? guestName(buyer, 1) : s.group === 'item' ? names.join(', ') : '',
     groups,

@@ -54,10 +54,13 @@ function ServicePay({ order, back }: { order: Order; back: () => void }) {
   const starts = order.guests.flatMap((g) => g.items.map((i) => i.start))
 
   const submit = () =>
-    withShift(() => {
-      const err = pay(order.id, bill.payments(), bill.tipAmount, bill.use(), note)
-      if (err) return void toast.error(err)
+    withShift(async () => {
       setSent(true)
+      const err = await pay(order.id, bill.payments(), bill.tipAmount, note, bill.due - bill.tipAmount)
+      if (err) {
+        setSent(false)
+        return void toast.error(err)
+      }
       toast.success(bill.kind === 'partial' ? `รับบางส่วนแล้ว ค้าง ฿${baht(bill.due - bill.sum)}` : 'รับเงินแล้ว')
       if (bill.kind === 'full') setPaid(true)
       else back()

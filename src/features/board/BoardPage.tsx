@@ -29,11 +29,11 @@ export function BoardPage() {
   const navigate = useNavigate()
   const [selected, setSelected] = useState<string | null>(null)
 
-  const move = (c: Card, start: number, rowId: string) => {
+  const move = async (c: Card, start: number, rowId: string) => {
     const target = rowId === NONE ? null : rowId
     const patch: MovePatch = view === 'staff' ? { start, staffId: target } : { start, bedId: target }
     const before: MovePatch = { start: c.item.start, staffId: c.item.staffId, bedId: c.item.bedId, isRequest: c.item.isRequest }
-    const err = moveItem(c.order.id, c.item.id, patch)
+    const err = await moveItem(c.order.id, c.item.id, patch)
     if (err) return void toast.error(`ย้ายไม่ได้: ${err}`)
     const where =
       view === 'staff'
@@ -43,8 +43,8 @@ export function BoardPage() {
       duration: 6000,
       action: {
         label: 'เลิกทำ',
-        onClick: () => {
-          const e = moveItem(c.order.id, c.item.id, before)
+        onClick: async () => {
+          const e = await moveItem(c.order.id, c.item.id, before)
           if (e) toast.error(`เลิกทำไม่ได้: ${e}`)
         },
       },
